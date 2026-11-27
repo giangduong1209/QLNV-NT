@@ -231,7 +231,7 @@ export function IncidentReportForm({
             type="text"
             {...register("sosuco")}
             readOnly
-            placeholder={isNew ? "Tự động" : ""}
+            placeholder={isNew ? "..." : ""}
             className={`w-full font-bold bg-primary-light border border-[rgba(220,38,38,0.2)] text-primary-dark`}
           />
         </div>
