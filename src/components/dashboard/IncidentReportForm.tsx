@@ -20,6 +20,7 @@ import {
   buildTenSuCoList,
   buildSavePayload,
 } from "./dashboard.helpers";
+import { buildDoiTuongScOptions } from "@/utils/phong-helpers";
 
 interface IncidentReportFormProps {
   initialData: SuCoDetail | null;
@@ -109,6 +110,11 @@ export function IncidentReportForm({
     [tenSuCoList],
   );
 
+  const doiTuongScOptions = useMemo(
+    () => buildDoiTuongScOptions(lookupData),
+    [lookupData],
+  );
+
   const onSubmit = useCallback(
     async (values: IncidentFormValues) => {
       const now = new Date();
@@ -190,6 +196,8 @@ export function IncidentReportForm({
     setIsEditing,
     setDisableEditButton,
   ]);
+
+  console.log(lookupData);
 
   return (
     <form
@@ -435,7 +443,6 @@ export function IncidentReportForm({
                       disabled={!canEdit}
                       className={errors.maphai ? "ql-input-error" : ""}
                     >
-                      <option value=""></option>
                       {lookupData.phai.map((o) => (
                         <option key={o.maphai} value={o.maphai.toString()}>
                           {o.phai}
@@ -456,23 +463,21 @@ export function IncidentReportForm({
                 </span>
                 <div className="ql-field-control">
                   <FormFieldControl error={errors.madoituongsc}>
-                    <select
-                      {...register("madoituongsc", {
-                        required: "Vui lòng chọn đối tượng",
-                      })}
-                      disabled={!canEdit}
-                      className={errors.madoituongsc ? "ql-input-error" : ""}
-                    >
-                      <option value=""></option>
-                      {lookupData.doiTuong.map((o) => (
-                        <option
-                          key={o.madoituongsc}
-                          value={o.madoituongsc.toString()}
-                        >
-                          {o.doituongsc}
-                        </option>
-                      ))}
-                    </select>
+                    <Controller
+                      name="madoituongsc"
+                      control={control}
+                      rules={{ required: "Vui lòng chọn đối tượng" }}
+                      render={({ field }) => (
+                        <SearchableSelect
+                          value={field.value}
+                          onChange={field.onChange}
+                          options={doiTuongScOptions}
+                          disabled={!canEdit}
+                          error={!!errors.madoituongsc}
+                          placeholder="-- Chọn đối tượng sự cố --"
+                        />
+                      )}
+                    />
                   </FormFieldControl>
                 </div>
               </div>
@@ -696,7 +701,6 @@ export function IncidentReportForm({
                   <span className="ql-field-label w-85 text-xs">{label}</span>
                   <div className="ql-field-control">
                     <select {...register(name)} disabled={!canEdit}>
-                      <option value=""></option>
                       {CO_KHONG_OPTIONS.map((o) => (
                         <option key={o.value} value={o.value}>
                           {o.label}
@@ -721,7 +725,6 @@ export function IncidentReportForm({
                       disabled={!canEdit}
                       className={errors.phanloaibandau ? "ql-input-error" : ""}
                     >
-                      <option value=""></option>
                       {lookupData.phanLoaiBanDau?.map((o) => (
                         <option
                           key={o.maphanloai}
@@ -750,7 +753,6 @@ export function IncidentReportForm({
                       disabled={!canEdit}
                       className={errors.danhgiabandau ? "ql-input-error" : ""}
                     >
-                      <option value=""></option>
                       {lookupData.danhGiaBanDau?.map((o) => (
                         <option
                           key={o.madanhgia}

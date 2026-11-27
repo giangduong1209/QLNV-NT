@@ -24,6 +24,22 @@ export function buildPhongSelectOptions(
   }));
 }
 
+export function buildDoiTuongScOptions(lookupData: LookupData): SelectOption[] {
+  const optionsMap = new Map<string, string>();
+  if (lookupData.doiTuong?.length) {
+    lookupData.doiTuong.forEach((doituong) => {
+      optionsMap.set(
+        safeToString(doituong.madoituongsc),
+        doituong.doituongsc ?? `Đối tượng ${doituong.doituongsc}`,
+      );
+    });
+  }
+  return Array.from(optionsMap.entries()).map(([value, label]) => ({
+    value,
+    label,
+  }));
+}
+
 /**
  * Xây dựng danh sách tùy chọn Phòng nội bộ trực thuộc Khoa & Phòng hoặc Khoa/Phòng (nếu không có phòng nội bộ)
  */
