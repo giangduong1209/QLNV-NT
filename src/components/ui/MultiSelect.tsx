@@ -92,9 +92,7 @@ export const MultiSelect = ({
       </button>
 
       {/* Badge đỏ hiển thị chỉ số k/N ở góc phải */}
-      <div
-        className="absolute right-1.5 pointer-events-none flex items-center gap-0.5 text-xs"
-      >
+      <div className="absolute right-1.5 pointer-events-none flex items-center gap-0.5 text-xs">
         <span className="text-red-600 font-bold">
           {selectedCount}/{maxCount}
         </span>

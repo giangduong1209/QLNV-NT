@@ -59,7 +59,9 @@ export function IncidentAnalysisForm({
     registerSubmitHandler,
   } = useEditMode();
   const [isSaving, setIsSaving] = useState(false);
-  const [currentAction, setCurrentAction] = useState<"save" | "approve">("save");
+  const [currentAction, setCurrentAction] = useState<"save" | "approve">(
+    "save",
+  );
 
   useEffect(() => {
     setIsSubmitting(isSaving, currentAction);
@@ -68,10 +70,9 @@ export function IncidentAnalysisForm({
   const suco = initialData?.sucoykhoa;
   const phanTich = initialData?.phantichsuco;
 
-  const { control, register, reset, handleSubmit } =
-    useForm<ConfirmForm>({
-      defaultValues: buildDefaultValues(suco, phanTich),
-    });
+  const { control, register, reset, handleSubmit } = useForm<ConfirmForm>({
+    defaultValues: buildDefaultValues(suco, phanTich),
+  });
 
   const phongOptions = useMemo(
     () => buildPhongOptions(lookupData),
