@@ -90,8 +90,8 @@ export function IncidentReportForm({
     [lookupData],
   );
 
-  const phongNoiOptions = useMemo(
-    () => buildPhongNoiOptions(lookupData),
+  const phongXayRaSuCoOptions = useMemo(
+    () => buildPhongOptions(lookupData),
     [lookupData],
   );
 
@@ -196,8 +196,6 @@ export function IncidentReportForm({
     setIsEditing,
     setDisableEditButton,
   ]);
-
-  console.log(lookupData);
 
   return (
     <form
@@ -571,7 +569,7 @@ export function IncidentReportForm({
                         <SearchableSelect
                           value={field.value}
                           onChange={field.onChange}
-                          options={phongNoiOptions}
+                          options={phongXayRaSuCoOptions}
                           disabled={!canEdit}
                           error={!!errors.maphongnoi}
                           placeholder="-- Chọn khoa/phòng nơi xảy ra sự cố --"
