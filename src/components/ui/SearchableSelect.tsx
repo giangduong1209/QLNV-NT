@@ -36,7 +36,6 @@ export function SearchableSelect({
   }, [options, value]);
 
   const filteredOptions = useMemo(() => {
-    if (!searchTerm.trim()) return options;
     const term = searchTerm.toLowerCase();
     return options.filter((opt) => opt.label.toLowerCase().includes(term));
   }, [options, searchTerm]);
@@ -86,6 +85,7 @@ export function SearchableSelect({
   ]
     .filter(Boolean)
     .join(" ");
+
   return (
     <div
       className={`ql-searchable-select ${isOpen ? "is-open" : ""} ${className}`}
