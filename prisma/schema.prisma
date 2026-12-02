@@ -65,10 +65,10 @@ model dangky_sucoykhoa {
   mota                 String?           @db.NVarChar(Max)
   giaiphapdexuat       String?           @db.NVarChar(500)
   xulybandau           String?           @db.NVarChar(500)
-  thongbaobacsy        Boolean?
-  thongbaonguoinha     Boolean?
-  ghinhan              Boolean?
-  thongbaonguoibenh    Boolean?
+  thongbaobacsy        String?           @db.NVarChar(50)
+  thongbaonguoinha     String?           @db.NVarChar(50)
+  ghinhan              String?           @db.NVarChar(50)
+  thongbaonguoibenh    String?           @db.NVarChar(50)
   phanloaibandau       Int?
   danhgiabandau        Int?
   manguoibaocao        Int?
@@ -122,7 +122,7 @@ model dmmoitruong_scyk {
 
 model dmnguoibenh_scyk {
   manguoibenh  Int     @id(map: "PK_dmnguoibenh_scyk")
-  tennguoibenh String? @db.NVarChar(50)
+  tennguoibenh String? @db.NVarChar(200)
 }
 
 model dmnguonluc_scyk {
@@ -219,11 +219,7 @@ model dmphong_scyk {
 
 model dmdanhgiabandau {
   madanhgia        Int                @id(map: "PK__dmdanhgi__7E08925853EFED24")
-  mamucdo          String             @db.VarChar(10)
   tendanhgia       String             @db.NVarChar(255)
-  mota             String?            @db.NVarChar(500)
-  sapxep           Int?               @default(1, map: "DF__dmdanhgia__sapxe__31B762FC")
-  ksd              Boolean?           @default(false, map: "DF__dmdanhgiaba__ksd__32AB8735")
   dangky_sucoykhoa dangky_sucoykhoa[]
 }
 

@@ -314,16 +314,12 @@ export function IncidentReportForm({
           <div className="grid grid-cols-12 gap-4 mb-4">
             <div className="col-span-3">
               <div className="ql-field">
-                <span className="ql-field-label w-15">
-                  Mã KCB <span className="text-red-500 font-bold">*</span>:
-                </span>
+                <span className="ql-field-label w-15">Mã KCB:</span>
                 <div className="ql-field-control">
                   <FormFieldControl error={errors.makcb}>
                     <input
                       type="text"
-                      {...register("makcb", {
-                        required: "Vui lòng nhập mã KCB",
-                      })}
+                      {...register("makcb")}
                       readOnly={!canEdit}
                       className={errors.makcb ? "ql-input-error" : ""}
                     />
@@ -333,16 +329,12 @@ export function IncidentReportForm({
             </div>
             <div className="col-span-4">
               <div className="ql-field">
-                <span className="ql-field-label w-17.5">
-                  Họ và tên <span className="text-red-500 font-bold">*</span>:
-                </span>
+                <span className="ql-field-label w-17.5">Họ và tên:</span>
                 <div className="ql-field-control">
                   <FormFieldControl error={errors.hoten}>
                     <input
                       type="text"
-                      {...register("hoten", {
-                        required: "Vui lòng nhập họ và tên",
-                      })}
+                      {...register("hoten")}
                       readOnly={!canEdit}
                       className={errors.hoten ? "ql-input-error" : ""}
                     />
@@ -352,15 +344,12 @@ export function IncidentReportForm({
             </div>
             <div className="col-span-5">
               <div className="ql-field">
-                <span className="ql-field-label w-20">
-                  Khoa/phòng <span className="text-red-500 font-bold">*</span>:
-                </span>
+                <span className="ql-field-label w-20">Khoa/phòng:</span>
                 <div className="ql-field-control">
                   <FormFieldControl error={errors.maphong}>
                     <Controller
                       name="maphong"
                       control={control}
-                      rules={{ required: "Vui lòng chọn khoa/phòng" }}
                       render={({ field }) => (
                         <SearchableSelect
                           value={field.value}
@@ -381,17 +370,12 @@ export function IncidentReportForm({
           <div className="grid grid-cols-12 gap-4 mb-4">
             <div className="col-span-3">
               <div className="ql-field">
-                <span className="ql-field-label w-15">
-                  Ngày sinh <span className="text-red-500 font-bold">*</span>:
-                </span>
+                <span className="ql-field-label w-15">Ngày sinh:</span>
                 <div className="ql-field-control">
                   <FormFieldControl error={errors.ngaysinh}>
                     <Controller
                       name="ngaysinh"
                       control={control}
-                      rules={{
-                        required: "Vui lòng chọn ngày sinh",
-                      }}
                       render={({ field }) => (
                         <DatePicker
                           value={field.value}
@@ -410,16 +394,11 @@ export function IncidentReportForm({
             </div>
             <div className="col-span-4">
               <div className="ql-field">
-                <span className="ql-field-label w-17.5">
-                  Số bệnh án <span className="text-red-500 font-bold">*</span>:
-                </span>
+                <span className="ql-field-label w-17.5">Số bệnh án:</span>
                 <div className="ql-field-control">
                   <FormFieldControl error={errors.sobenhan}>
                     <input
                       type="text"
-                      {...register("sobenhan", {
-                        required: "Vui lòng nhập số bệnh án",
-                      })}
                       readOnly={!canEdit}
                       className={errors.sobenhan ? "ql-input-error" : ""}
                     />
@@ -429,15 +408,11 @@ export function IncidentReportForm({
             </div>
             <div className="col-span-3">
               <div className="ql-field">
-                <span className="ql-field-label w-20">
-                  Giới tính <span className="text-red-500 font-bold">*</span>:
-                </span>
+                <span className="ql-field-label w-20">Giới tính:</span>
                 <div className="ql-field-control">
                   <FormFieldControl error={errors.maphai}>
                     <select
-                      {...register("maphai", {
-                        required: "Vui lòng chọn giới tính",
-                      })}
+                      {...register("maphai")}
                       disabled={!canEdit}
                       className={errors.maphai ? "ql-input-error" : ""}
                     >
@@ -456,15 +431,12 @@ export function IncidentReportForm({
           <div className="grid grid-cols-12 gap-4">
             <div className="col-span-3">
               <div className="ql-field">
-                <span className="ql-field-label w-15">
-                  Đối tượng <span className="text-red-500 font-bold">*</span>:
-                </span>
+                <span className="ql-field-label w-15">Đối tượng:</span>
                 <div className="ql-field-control">
                   <FormFieldControl error={errors.madoituongsc}>
                     <Controller
                       name="madoituongsc"
                       control={control}
-                      rules={{ required: "Vui lòng chọn đối tượng" }}
                       render={({ field }) => (
                         <SearchableSelect
                           value={field.value}
@@ -491,32 +463,6 @@ export function IncidentReportForm({
         </div>
         <div className="ql-form-section-body">
           <div className="grid grid-cols-12 gap-4 mb-4">
-            <div className="col-span-8">
-              <div className="ql-field">
-                <span className="ql-field-label">
-                  Tên sự cố <span className="text-red-500 font-bold">*</span>:
-                </span>
-                <div className="ql-field-control">
-                  <FormFieldControl error={errors.tensuco}>
-                    <Controller
-                      name="tensuco"
-                      control={control}
-                      rules={{ required: "Vui lòng chọn tên sự cố" }}
-                      render={({ field }) => (
-                        <SearchableSelect
-                          value={field.value}
-                          onChange={field.onChange}
-                          options={tenSuCoSelectOptions}
-                          disabled={!canEdit}
-                          error={!!errors.tensuco}
-                          placeholder="-- Chọn tên sự cố --"
-                        />
-                      )}
-                    />
-                  </FormFieldControl>
-                </div>
-              </div>
-            </div>
             <div className="col-span-4">
               <div className="ql-field">
                 <span className="ql-field-label">Ngày sự cố:</span>
@@ -756,9 +702,7 @@ export function IncidentReportForm({
                           key={o.madanhgia}
                           value={o.madanhgia.toString()}
                         >
-                          {o.mamucdo
-                            ? `${o.mamucdo} - ${o.tendanhgia}`
-                            : o.tendanhgia}
+                          {o.tendanhgia}
                         </option>
                       ))}
                     </select>

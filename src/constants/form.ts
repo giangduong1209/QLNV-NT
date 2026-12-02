@@ -1,8 +1,9 @@
 // Form Field & Select Option Constants
 
 export const CO_KHONG_OPTIONS = [
-  { value: "true", label: "Có" },
-  { value: "false", label: "Không" },
+  { value: "0", label: "Không" },
+  { value: "1", label: "Có" },
+  { value: "2", label: "Không ghi nhận" },
 ];
 
 export const NOTIFICATION_FIELDS = [

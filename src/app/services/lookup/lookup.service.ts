@@ -67,9 +67,7 @@ export async function getLookupDataFromDB() {
       select: { maphanloai: true, tenphanloai: true },
     }),
     prisma.dmdanhgiabandau.findMany({
-      where: { ksd: false },
-      orderBy: { sapxep: "asc" },
-      select: { madanhgia: true, mamucdo: true, tendanhgia: true },
+      select: { madanhgia: true, tendanhgia: true },
     }),
     prisma.dmkythuat_scyk.findMany({
       select: { makythuat: true, tenkythuat: true },

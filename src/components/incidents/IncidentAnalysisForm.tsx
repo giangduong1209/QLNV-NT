@@ -150,6 +150,7 @@ export function IncidentAnalysisForm({
 
   const onSubmit = useCallback(
     async (values: ConfirmForm, isApprove?: boolean) => {
+      console.log({ values });
       if (!suco?.masuco) {
         toast.error("Vui lòng chọn một sự cố để thực hiện phân tích/duyệt.");
         return;
@@ -193,7 +194,9 @@ export function IncidentAnalysisForm({
         nnnmoitruong: toNullableString(values.nnnmoitruong),
         nnntochuc: toNullableString(values.nnntochuc),
         nnnbenngoai: toNullableString(values.nnnbenngoai),
-        nnnkhac: toNullableString(values.nnnkhac),
+        nnnkhac: toNullableString(
+          values.nnnkhac ? "Các yếu tố không đề cập trong mục từ 1 đến 5" : "",
+        ),
         khacphucsuco: toNullableString(values.khacphucsuco),
         dexuat: toNullableString(values.dexuat),
         chuyengiadanhgia: toNullableString(values.chuyengiadanhgia),
@@ -524,10 +527,14 @@ export function IncidentAnalysisForm({
                 <span className="ql-field-label w-10 font-bold">Khác:</span>
                 <div className="ql-field-control">
                   <input
-                    type="text"
+                    type="checkbox"
                     {...register("nnnkhac")}
                     disabled={!canEditGeneral}
                   />
+
+                  <span className="text-[13px] ml-2">
+                    Các yếu tố không đề cập trong mục từ 1 đến 5
+                  </span>
                 </div>
               </div>
 
