@@ -363,7 +363,8 @@ export type ConfirmForm = {
   vitricuthe: string;
   ngaySuCoDate: string;
   ngaySuCoTime: string;
-  tensuco: string;
+  motasuco: string;
+  tensuco?: string;
 
   // Phân tích (từ dangky_phantichsuco)
   pt_ngayDate: string;

@@ -119,6 +119,8 @@ export function IncidentAnalysisForm({
   const daDuyet = !!phanTich?.duyet;
   const isAdmin = checkIsAdmin(userRole);
 
+  console.log({ userRole });
+
   useEffect(() => {
     if (!suco) {
       setDisableEditButton(true);
@@ -150,7 +152,6 @@ export function IncidentAnalysisForm({
 
   const onSubmit = useCallback(
     async (values: ConfirmForm, isApprove?: boolean) => {
-      console.log({ values });
       if (!suco?.masuco) {
         toast.error("Vui lòng chọn một sự cố để thực hiện phân tích/duyệt.");
         return;
@@ -284,7 +285,7 @@ export function IncidentAnalysisForm({
                 type="checkbox"
                 checked={isChecked}
                 onChange={handleCheckboxChange}
-                disabled={!canEditGeneral}
+                disabled={!canEditExpert}
                 className="w-4 h-4 text-red-600 rounded border-slate-300 focus:ring-red-500 cursor-pointer disabled:opacity-50"
               />
               <MultiSelect
@@ -292,7 +293,7 @@ export function IncidentAnalysisForm({
                 onChange={field.onChange}
                 options={causeItem.subItems}
                 totalMax={causeItem.maxOptionsCount}
-                disabled={!canEditGeneral}
+                disabled={!canEditExpert}
               />
             </div>
           );
@@ -344,9 +345,9 @@ export function IncidentAnalysisForm({
           <div className="grid grid-cols-12 gap-4 mb-4">
             <div className="col-span-5">
               <div className="ql-field">
-                <span className="ql-field-label w-25">Tên sự cố:</span>
+                <span className="ql-field-label w-25">Mô tả sự cố:</span>
                 <div className="ql-field-control">
-                  <input type="text" {...register("tensuco")} readOnly />
+                  <textarea rows={5} {...register("motasuco")} readOnly />
                 </div>
               </div>
             </div>
@@ -384,15 +385,15 @@ export function IncidentAnalysisForm({
           </div>
 
           <div className="grid grid-cols-12 gap-4 mb-4">
-            <div className="col-span-3">
+            <div className="col-span-4">
               <div className="ql-field">
-                <span className="ql-field-label w-25">Mã KCB:</span>
+                <span className="ql-field-label w-25">Mã KCB:</span>{" "}
                 <div className="ql-field-control">
                   <input type="text" {...register("makcb")} readOnly />
                 </div>
               </div>
             </div>
-            <div className="col-span-9">
+            <div className="col-span-8">
               <div className="ql-field">
                 <span className="ql-field-label w-25">Họ và tên:</span>
                 <div className="ql-field-control">
@@ -403,7 +404,7 @@ export function IncidentAnalysisForm({
           </div>
 
           <div className="grid grid-cols-12 gap-4 mb-4">
-            <div className="col-span-8">
+            <div className="col-span-4">
               <div className="ql-field">
                 <span className="ql-field-label w-25">Khoa/phòng:</span>
                 <div className="ql-field-control">
@@ -420,7 +421,7 @@ export function IncidentAnalysisForm({
                 </div>
               </div>
             </div>
-            <div className="col-span-4">
+            <div className="col-span-8">
               <div className="ql-field">
                 <span className="ql-field-label w-25">Vị trí cụ thể:</span>
                 <div className="ql-field-control">
@@ -459,8 +460,8 @@ export function IncidentAnalysisForm({
                         value={field.value}
                         onChange={field.onChange}
                         max={todayStr()}
-                        disabled={!canEditGeneral}
-                        readOnly={!canEditGeneral}
+                        disabled={!canEditExpert}
+                        readOnly={!canEditExpert}
                         className="flex-1"
                       />
                     )}
@@ -472,7 +473,7 @@ export function IncidentAnalysisForm({
                       <TimePicker
                         value={field.value}
                         onChange={field.onChange}
-                        disabled={!canEditGeneral}
+                        disabled={!canEditExpert}
                       />
                     )}
                   />
@@ -488,7 +489,7 @@ export function IncidentAnalysisForm({
                 <textarea
                   rows={5}
                   {...register("pt_mota")}
-                  disabled={!canEditGeneral}
+                  disabled={!canEditExpert}
                 />
               </div>
             </div>
@@ -503,7 +504,7 @@ export function IncidentAnalysisForm({
                   <input
                     type="text"
                     {...register("ptkhac")}
-                    disabled={!canEditGeneral}
+                    disabled={!canEditExpert}
                   />
                 </div>
               </div>
@@ -516,7 +517,7 @@ export function IncidentAnalysisForm({
                   <textarea
                     rows={3}
                     {...register("ylenh")}
-                    disabled={!canEditGeneral}
+                    disabled={!canEditExpert}
                   />
                 </div>
               </div>
@@ -529,7 +530,7 @@ export function IncidentAnalysisForm({
                   <input
                     type="checkbox"
                     {...register("nnnkhac")}
-                    disabled={!canEditGeneral}
+                    disabled={!canEditExpert}
                   />
 
                   <span className="text-[13px] ml-2">
@@ -546,7 +547,7 @@ export function IncidentAnalysisForm({
                   <textarea
                     rows={3}
                     {...register("khacphucsuco")}
-                    disabled={!canEditGeneral}
+                    disabled={!canEditExpert}
                   />
                 </div>
               </div>
@@ -558,7 +559,7 @@ export function IncidentAnalysisForm({
                   <textarea
                     rows={3}
                     {...register("dexuat")}
-                    disabled={!canEditGeneral}
+                    disabled={!canEditExpert}
                   />
                 </div>
               </div>

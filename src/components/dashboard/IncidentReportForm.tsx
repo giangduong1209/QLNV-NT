@@ -34,7 +34,9 @@ export function IncidentReportForm({
   isNew,
 }: IncidentReportFormProps) {
   const router = useRouter();
+
   const toast = useToast();
+
   const {
     isEditing,
     setIsEditing,
@@ -43,22 +45,6 @@ export function IncidentReportForm({
     setIsSubmitting,
     registerSubmitHandler,
   } = useEditMode();
-
-  useEffect(() => {
-    const daPhanTich = !!initialData?.phantichsuco;
-    const daDuyet = !!initialData?.phantichsuco?.duyet;
-    setIncidentStatus({ daPhanTich, daDuyet });
-    return () => {
-      setIncidentStatus({ daPhanTich: false, daDuyet: false });
-    };
-  }, [initialData, setIncidentStatus]);
-  const [isSaving, setIsSaving] = useState(false);
-
-  useEffect(() => {
-    setIsSubmitting(isSaving, "save");
-  }, [isSaving, setIsSubmitting]);
-
-  const canEdit = isNew || isEditing;
 
   const {
     register,
@@ -72,8 +58,10 @@ export function IncidentReportForm({
     mode: "onTouched",
   });
 
+  const canEdit = isNew || isEditing;
   const selectedLoaiSuCo = useWatch({ control, name: "maloaiscyk" });
   const currentTenSuCo = useWatch({ control, name: "tensuco" });
+  const [isSaving, setIsSaving] = useState(false);
 
   const loaiSuCoOptions = useMemo(
     () => [
@@ -136,7 +124,9 @@ export function IncidentReportForm({
       setIsSaving(true);
 
       const masuco = initialData?.sucoykhoa?.masuco ?? null;
+
       const payload = buildSavePayload(values);
+      console.log({ payload });
 
       const result = await saveIncident(masuco, payload);
       setIsSaving(false);
@@ -155,6 +145,19 @@ export function IncidentReportForm({
   const onError = useCallback(() => {
     toast.error("Vui lòng kiểm tra và nhập đầy đủ các thông tin bắt buộc!");
   }, [toast]);
+
+  useEffect(() => {
+    const daPhanTich = !!initialData?.phantichsuco;
+    const daDuyet = !!initialData?.phantichsuco?.duyet;
+    setIncidentStatus({ daPhanTich, daDuyet });
+    return () => {
+      setIncidentStatus({ daPhanTich: false, daDuyet: false });
+    };
+  }, [initialData, setIncidentStatus]);
+
+  useEffect(() => {
+    setIsSubmitting(isSaving, "save");
+  }, [isSaving, setIsSubmitting]);
 
   // Đăng ký submit handler với Zustand Store
   useEffect(() => {
@@ -188,7 +191,7 @@ export function IncidentReportForm({
       setDisableEditButton(false);
     };
   }, [
-    initialData?.sucoykhoa?.masuco,
+    initialData,
     lookupData,
     isNew,
     reset,
@@ -399,6 +402,7 @@ export function IncidentReportForm({
                   <FormFieldControl error={errors.sobenhan}>
                     <input
                       type="text"
+                      {...register("sobenhan")}
                       readOnly={!canEdit}
                       className={errors.sobenhan ? "ql-input-error" : ""}
                     />

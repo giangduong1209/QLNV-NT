@@ -300,57 +300,112 @@ function StatusBarContent({ userRole }: StatusBarProps) {
           </button>
 
           {/* Lưu — chỉ active khi đang ở chế độ sửa, sự cố chưa phân tích, hoặc trang khai báo mới */}
-          <button
-            className="ql-btn-action"
-            onClick={handleSave}
-            disabled={!canSave}
-          >
-            {isSavingNow ? (
-              <svg
-                className="w-3.5 h-3.5 animate-spin text-blue-600 inline-block"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                  d="M12 4v1m0 14v1m8-8h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707"
-                />
-              </svg>
-            ) : (
-              <span className="ql-btn-icon-blue">&#128190;</span>
-            )}
-            {isSavingNow ? "Đang lưu..." : "Lưu"}
-          </button>
+          {pathname !== "/incidents" ? (
+            <button
+              className="ql-btn-action"
+              onClick={handleSave}
+              disabled={!canSave}
+            >
+              {isSavingNow ? (
+                <svg
+                  className="w-3.5 h-3.5 animate-spin text-blue-600 inline-block"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                    d="M12 4v1m0 14v1m8-8h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707"
+                  />
+                </svg>
+              ) : (
+                <span className="ql-btn-icon-blue">&#128190;</span>
+              )}
+              {isSavingNow ? "Đang lưu..." : "Lưu"}
+            </button>
+          ) : (
+            <button
+              className="ql-btn-action"
+              onClick={handleSave}
+              disabled={!isAdmin}
+            >
+              {isSavingNow ? (
+                <svg
+                  className="w-3.5 h-3.5 animate-spin text-blue-600 inline-block"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                    d="M12 4v1m0 14v1m8-8h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707"
+                  />
+                </svg>
+              ) : (
+                <span className="ql-btn-icon-blue">&#128190;</span>
+              )}
+              {isSavingNow ? "Đang lưu..." : "Lưu"}
+            </button>
+          )}
 
           {/* Xóa */}
-          <button
-            className="ql-btn-action"
-            onClick={handleOpenDeleteModal}
-            disabled={!canDelete || isSubmitting || isDeleting}
-            title={deleteTooltip}
-          >
-            {isDeleting ? (
-              <svg
-                className="w-3.5 h-3.5 animate-spin text-red-600 inline-block"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                  d="M12 4v1m0 14v1m8-8h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707"
-                />
-              </svg>
-            ) : (
-              <span className="ql-btn-icon-red">&#10008;</span>
-            )}
-            {isDeleting ? "Đang xóa..." : "Xóa"}
-          </button>
+          {pathname !== "/incidents" ? (
+            <button
+              className="ql-btn-action"
+              onClick={handleOpenDeleteModal}
+              disabled={!canDelete || isSubmitting || isDeleting}
+              title={deleteTooltip}
+            >
+              {isDeleting ? (
+                <svg
+                  className="w-3.5 h-3.5 animate-spin text-red-600 inline-block"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                    d="M12 4v1m0 14v1m8-8h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707"
+                  />
+                </svg>
+              ) : (
+                <span className="ql-btn-icon-red">&#10008;</span>
+              )}
+              {isDeleting ? "Đang xóa..." : "Xóa"}
+            </button>
+          ) : (
+            <button
+              className="ql-btn-action"
+              onClick={handleOpenDeleteModal}
+              disabled={!canDelete || isSubmitting || isDeleting || !isAdmin}
+              title={deleteTooltip}
+            >
+              {isDeleting ? (
+                <svg
+                  className="w-3.5 h-3.5 animate-spin text-red-600 inline-block"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                    d="M12 4v1m0 14v1m8-8h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707"
+                  />
+                </svg>
+              ) : (
+                <span className="ql-btn-icon-red">&#10008;</span>
+              )}
+              {isDeleting ? "Đang xóa..." : "Xóa"}
+            </button>
+          )}
 
           {/* Xuất Excel với Popover Menu */}
           <div className="relative inline-block" ref={exportMenuRef}>

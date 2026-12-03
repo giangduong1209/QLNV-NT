@@ -29,7 +29,7 @@ export function buildDefaultValues(
     vitricuthe: suco?.vitricuthe ?? "",
     ngaySuCoDate: formatDate(suco?.ngaysuco),
     ngaySuCoTime: toTimeStr(suco?.ngaysuco),
-    tensuco: suco?.tensuco ?? "",
+    motasuco: suco?.mota ?? "",
 
     // Phân tích
     pt_ngayDate: formatDate(phanTich?.ngay),
