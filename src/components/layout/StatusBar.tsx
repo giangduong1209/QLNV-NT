@@ -39,6 +39,8 @@ function StatusBarContent({ userRole }: StatusBarProps) {
 
   const masucoParam = searchParams.get("masuco");
   const activeMasuco = masucoParam ? parseInt(masucoParam, 10) : null;
+  const isIncidentsPage = pathname === "/incidents";
+  const hasSelectedIncident = Boolean(activeMasuco);
 
   // Đóng menu khi click ra ngoài
   useEffect(() => {
@@ -189,27 +191,19 @@ function StatusBarContent({ userRole }: StatusBarProps) {
   };
 
   const isAdmin = checkIsAdmin(userRole);
-
-  // Tính toán điều kiện xóa và tooltip
-  let canDelete = false;
-  let deleteTooltip = "";
-
-  if (!activeMasuco) {
-    canDelete = false;
-    deleteTooltip = "Chọn sự cố để xóa";
-  } else if (isEditing) {
-    canDelete = false;
-    deleteTooltip = "Hoàn tất hoặc hủy chỉnh sửa trước khi xóa";
-  } else if (daDuyet) {
-    canDelete = false;
-    deleteTooltip = "Sự cố đã được duyệt và không được phép xóa";
-  } else if (daPhanTich && !isAdmin) {
-    canDelete = false;
-    deleteTooltip = "Sự cố đã được phân tích, không được phép xóa";
-  } else {
-    canDelete = true;
-    deleteTooltip = "Xóa sự cố đang chọn";
-  }
+  const canEdit =
+    hasSelectedIncident &&
+    !isEditing &&
+    !disableEditButton &&
+    !isSubmitting &&
+    !isDeleting &&
+    (!isIncidentsPage || isAdmin);
+  const canDelete =
+    hasSelectedIncident &&
+    !isEditing &&
+    !daDuyet &&
+    (!daPhanTich || isAdmin) &&
+    (!isIncidentsPage || isAdmin);
 
   const handleOpenDeleteModal = () => {
     if (canDelete && activeMasuco) {
@@ -235,6 +229,7 @@ function StatusBarContent({ userRole }: StatusBarProps) {
   };
 
   const canSave = (isEditing || disableEditButton) && !isSubmitting;
+  const canSaveOnCurrentPage = canSave && (!isIncidentsPage || isAdmin);
   const isSavingNow = isSubmitting && submitAction === "save";
   const isApprovingNow = isSubmitting && submitAction === "approve";
 
@@ -243,7 +238,7 @@ function StatusBarContent({ userRole }: StatusBarProps) {
       <div className="ql-status-bar">
         <div className="ql-status-actions">
           {/* Thêm mới (nếu ở dashboard) / Duyệt (nếu ở incidents & là admin) */}
-          {pathname !== "/incidents" ? (
+          {!isIncidentsPage ? (
             <button
               className="ql-btn-action"
               onClick={handleNew}
@@ -257,11 +252,6 @@ function StatusBarContent({ userRole }: StatusBarProps) {
                 className="ql-btn-action"
                 onClick={handleApprove}
                 disabled={disableApproveButton || isSubmitting || isDeleting}
-                title={
-                  disableApproveButton
-                    ? "Sự cố này đã được duyệt"
-                    : "Duyệt thông tin sự cố"
-                }
               >
                 {isApprovingNow ? (
                   <svg
@@ -288,124 +278,62 @@ function StatusBarContent({ userRole }: StatusBarProps) {
           <button
             className="ql-btn-action"
             onClick={handleEdit}
-            disabled={
-              !activeMasuco ||
-              isEditing ||
-              disableEditButton ||
-              isSubmitting ||
-              isDeleting
-            }
+            disabled={!canEdit}
           >
             <span className="ql-btn-icon-yellow">&#9999;</span> Sửa
           </button>
 
           {/* Lưu — chỉ active khi đang ở chế độ sửa, sự cố chưa phân tích, hoặc trang khai báo mới */}
-          {pathname !== "/incidents" ? (
-            <button
-              className="ql-btn-action"
-              onClick={handleSave}
-              disabled={!canSave}
-            >
-              {isSavingNow ? (
-                <svg
-                  className="w-3.5 h-3.5 animate-spin text-blue-600 inline-block"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    d="M12 4v1m0 14v1m8-8h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707"
-                  />
-                </svg>
-              ) : (
-                <span className="ql-btn-icon-blue">&#128190;</span>
-              )}
-              {isSavingNow ? "Đang lưu..." : "Lưu"}
-            </button>
-          ) : (
-            <button
-              className="ql-btn-action"
-              onClick={handleSave}
-              disabled={!isAdmin}
-            >
-              {isSavingNow ? (
-                <svg
-                  className="w-3.5 h-3.5 animate-spin text-blue-600 inline-block"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    d="M12 4v1m0 14v1m8-8h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707"
-                  />
-                </svg>
-              ) : (
-                <span className="ql-btn-icon-blue">&#128190;</span>
-              )}
-              {isSavingNow ? "Đang lưu..." : "Lưu"}
-            </button>
-          )}
+          <button
+            className="ql-btn-action"
+            onClick={handleSave}
+            disabled={!canSaveOnCurrentPage}
+          >
+            {isSavingNow ? (
+              <svg
+                className="w-3.5 h-3.5 animate-spin text-blue-600 inline-block"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2"
+                  d="M12 4v1m0 14v1m8-8h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l.707.707"
+                />
+              </svg>
+            ) : (
+              <span className="ql-btn-icon-blue">&#128190;</span>
+            )}
+            {isSavingNow ? "Đang lưu..." : "Lưu"}
+          </button>
 
           {/* Xóa */}
-          {pathname !== "/incidents" ? (
-            <button
-              className="ql-btn-action"
-              onClick={handleOpenDeleteModal}
-              disabled={!canDelete || isSubmitting || isDeleting}
-              title={deleteTooltip}
-            >
-              {isDeleting ? (
-                <svg
-                  className="w-3.5 h-3.5 animate-spin text-red-600 inline-block"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    d="M12 4v1m0 14v1m8-8h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707"
-                  />
-                </svg>
-              ) : (
-                <span className="ql-btn-icon-red">&#10008;</span>
-              )}
-              {isDeleting ? "Đang xóa..." : "Xóa"}
-            </button>
-          ) : (
-            <button
-              className="ql-btn-action"
-              onClick={handleOpenDeleteModal}
-              disabled={!canDelete || isSubmitting || isDeleting || !isAdmin}
-              title={deleteTooltip}
-            >
-              {isDeleting ? (
-                <svg
-                  className="w-3.5 h-3.5 animate-spin text-red-600 inline-block"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    d="M12 4v1m0 14v1m8-8h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707"
-                  />
-                </svg>
-              ) : (
-                <span className="ql-btn-icon-red">&#10008;</span>
-              )}
-              {isDeleting ? "Đang xóa..." : "Xóa"}
-            </button>
-          )}
+          <button
+            className="ql-btn-action"
+            onClick={handleOpenDeleteModal}
+            disabled={!canDelete || isSubmitting || isDeleting}
+          >
+            {isDeleting ? (
+              <svg
+                className="w-3.5 h-3.5 animate-spin text-red-600 inline-block"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2"
+                  d="M12 4v1m0 14v1m8-8h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l.707.707"
+                />
+              </svg>
+            ) : (
+              <span className="ql-btn-icon-red">&#10008;</span>
+            )}
+            {isDeleting ? "Đang xóa..." : "Xóa"}
+          </button>
 
           {/* Xuất Excel với Popover Menu */}
           <div className="relative inline-block" ref={exportMenuRef}>
@@ -413,7 +341,6 @@ function StatusBarContent({ userRole }: StatusBarProps) {
               className="ql-btn-action"
               onClick={() => setShowExportMenu((prev) => !prev)}
               disabled={isExporting || isSubmitting || isDeleting}
-              title="Xuất báo cáo sự cố y khoa theo Thông tư 43"
             >
               {isExporting ? (
                 <svg
