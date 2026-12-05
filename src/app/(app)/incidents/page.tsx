@@ -13,23 +13,19 @@ export default async function IncidentsPage({
   const params = await searchParams;
   const rawMasuco = params?.masuco;
   const masuco = rawMasuco ? parseInt(rawMasuco, 10) : undefined;
+  const validMasuco = masuco && !isNaN(masuco) ? masuco : undefined;
 
-  const user = await getCurrentUser();
-  const userRole = user?.quyen ?? "user";
-
-  let initialData = null;
-  if (masuco && !isNaN(masuco)) {
-    const result = await getSuCoDetail(masuco);
-    initialData = result.data ?? null;
-  }
-
-  const lookupData = await getLookupData();
+  const [user, lookupData, detailResult] = await Promise.all([
+    getCurrentUser(),
+    getLookupData(),
+    validMasuco ? getSuCoDetail(validMasuco) : Promise.resolve(null),
+  ]);
 
   return (
     <IncidentAnalysisForm
-      initialData={initialData}
+      initialData={detailResult?.data ?? null}
       lookupData={lookupData}
-      userRole={userRole}
+      userRole={user?.quyen ?? "user"}
     />
   );
 }

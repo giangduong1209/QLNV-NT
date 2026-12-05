@@ -1,15 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/dal";
-import {
-  getIncidentDetail,
-  getIncidentList,
-  saveIncidentToDB,
-  deleteIncidentFromDB,
-  saveAnalysisToDB,
-  getPreviewIncidentCode,
-} from "@/app/services/incident/incident.service";
+import { buildIncidentQueryFilter } from "@/lib/incident-filter";
+import { checkIsAdmin, generateRandomIncidentCodeParts } from "@/utils";
 import { IncidentSavePayloadSchema, AnalysisSavePayloadSchema } from "@/types";
 import type {
   FilterParams,
@@ -27,8 +22,20 @@ export async function getPreviewSoSuCo(): Promise<
   ActionResult<{ sosuco: string }>
 > {
   try {
-    const res = await getPreviewIncidentCode();
-    return { success: true, data: { sosuco: res.sosuco } };
+    const maxRetries = 20;
+    for (let i = 0; i < maxRetries; i++) {
+      const candidate = generateRandomIncidentCodeParts();
+      const existing = await prisma.dangky_sucoykhoa.findUnique({
+        where: { masuco: candidate.masuco },
+        select: { masuco: true },
+      });
+      if (!existing) {
+        return { success: true, data: { sosuco: candidate.sosuco } };
+      }
+    }
+
+    const fallbackMasuco = parseInt(String(Date.now()).slice(-9), 10);
+    return { success: true, data: { sosuco: `SC${fallbackMasuco}` } };
   } catch (error) {
     console.error("[getPreviewSoSuCo] Exception:", error);
     return {
@@ -45,7 +52,24 @@ export async function getSuCoList(
   params: FilterParams,
 ): Promise<ActionResult<SuCoListItem[]>> {
   try {
-    const rows = await getIncidentList(params);
+    const { where, analyzedSet } = await buildIncidentQueryFilter(params);
+    const list = await prisma.dangky_sucoykhoa.findMany({
+      where,
+      orderBy: { ngaysuco: "desc" },
+      select: {
+        masuco: true,
+        sosuco: true,
+        hoten: true,
+        ngaysuco: true,
+        maphong: true,
+      },
+    });
+
+    const rows = list.map((item) => ({
+      ...item,
+      daPhanTich: analyzedSet.has(item.masuco),
+    }));
+
     return { success: true, data: rows };
   } catch (error) {
     console.error("[getSuCoList] Exception:", error);
@@ -63,13 +87,14 @@ export async function getSuCoDetail(
   masuco: number,
 ): Promise<ActionResult<SuCoDetail>> {
   try {
-    const row = await getIncidentDetail(masuco);
+    const [sucoykhoa, phantichsuco] = await Promise.all([
+      prisma.dangky_sucoykhoa.findUnique({ where: { masuco } }),
+      prisma.dangky_phantichsuco.findUnique({ where: { masuco } }),
+    ]);
 
-    if (!row) {
+    if (!sucoykhoa) {
       return { success: false, error: "Không tìm thấy sự cố yêu cầu" };
     }
-
-    const { phantichsuco, ...sucoykhoa } = row;
 
     return {
       success: true,
@@ -97,16 +122,91 @@ export async function saveIncident(
       return { success: false, error: "Dữ liệu sự cố không hợp lệ." };
     }
 
-    const res = await saveIncidentToDB(masuco, parseResult.data);
-    if (!res.success) {
-      return {
-        success: false,
-        error: res.error || "Lưu sự cố không thành công.",
-      };
+    const validData = parseResult.data;
+
+    // 1. Kiểm tra không trùng Mã KCB nếu có nhập
+    const trimmedKcb = validData.makcb ? String(validData.makcb).trim() : "";
+    if (trimmedKcb !== "") {
+      const existingKcb = await prisma.dangky_sucoykhoa.findFirst({
+        where: {
+          makcb: trimmedKcb,
+          ...(masuco ? { masuco: { not: masuco } } : {}),
+        },
+        select: { masuco: true, sosuco: true },
+      });
+
+      if (existingKcb) {
+        return {
+          success: false,
+          error: `Mã KCB "${trimmedKcb}" đã được sử dụng ở sự cố ${existingKcb.sosuco ?? existingKcb.masuco}.`,
+        };
+      }
     }
-    revalidatePath("/dashboard");
-    revalidatePath("/incidents");
-    return { success: true, data: { masuco: res.masuco } };
+
+    // 2. Kiểm tra không trùng Số bệnh án nếu có nhập
+    const trimmedBenhAn = validData.sobenhan
+      ? String(validData.sobenhan).trim()
+      : "";
+    if (trimmedBenhAn !== "") {
+      const existingBenhAn = await prisma.dangky_sucoykhoa.findFirst({
+        where: {
+          sobenhan: trimmedBenhAn,
+          ...(masuco ? { masuco: { not: masuco } } : {}),
+        },
+        select: { masuco: true, sosuco: true },
+      });
+
+      if (existingBenhAn) {
+        return {
+          success: false,
+          error: `Số bệnh án "${trimmedBenhAn}" đã được sử dụng ở sự cố ${existingBenhAn.sosuco ?? existingBenhAn.masuco}.`,
+        };
+      }
+    }
+
+    if (masuco) {
+      await prisma.dangky_sucoykhoa.update({
+        where: { masuco },
+        data: validData,
+      });
+      revalidatePath("/dashboard");
+      revalidatePath("/incidents");
+      return { success: true, data: { masuco } };
+    }
+
+    const maximumRetryAttempts = 10;
+    for (let attempt = 0; attempt < maximumRetryAttempts; attempt++) {
+      const candidate = generateRandomIncidentCodeParts();
+      const existing = await prisma.dangky_sucoykhoa.findUnique({
+        where: { masuco: candidate.masuco },
+        select: { masuco: true },
+      });
+
+      if (existing) continue;
+
+      try {
+        await prisma.dangky_sucoykhoa.create({
+          data: {
+            masuco: candidate.masuco,
+            sosuco: candidate.sosuco,
+            ...validData,
+          },
+        });
+        revalidatePath("/dashboard");
+        revalidatePath("/incidents");
+        return { success: true, data: { masuco: candidate.masuco } };
+      } catch (databaseInsertError: unknown) {
+        console.warn(
+          `[saveIncident] Xung đột DB/Race Condition tại lượt ${attempt + 1}:`,
+          (databaseInsertError as Error)?.message,
+        );
+        if (attempt === maximumRetryAttempts - 1) {
+          throw databaseInsertError;
+        }
+      }
+    }
+
+    return { success: false, error: "Không thể tạo mã sự cố tự động." };
   } catch (error) {
     console.error("[saveIncident] Exception:", error);
     return { success: false, error: "Không thể lưu sự cố. Vui lòng thử lại." };
@@ -123,13 +223,41 @@ export async function deleteIncident(
     const user = await getCurrentUser();
     const userRole = user?.quyen ?? "user";
 
-    const res = await deleteIncidentFromDB(masuco, userRole);
-    if (!res.success) {
-      return {
-        success: false,
-        error: res.error || "Xóa sự cố không thành công.",
-      };
+    const incidentRecord = await prisma.dangky_sucoykhoa.findUnique({
+      where: { masuco },
+      select: { masuco: true },
+    });
+
+    if (!incidentRecord) {
+      return { success: false, error: "Không tìm thấy sự cố cần xóa." };
     }
+
+    const phanTichRecord = await prisma.dangky_phantichsuco.findUnique({
+      where: { masuco },
+      select: { duyet: true },
+    });
+
+    if (phanTichRecord) {
+      if (phanTichRecord.duyet === true) {
+        return {
+          success: false,
+          error: "Sự cố đã được duyệt và không được phép xóa.",
+        };
+      }
+
+      if (!checkIsAdmin(userRole)) {
+        return {
+          success: false,
+          error: "Sự cố đã được phân tích, không được phép xóa.",
+        };
+      }
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.dangky_phantichsuco.deleteMany({ where: { masuco } });
+      await tx.dangky_sucoykhoa.delete({ where: { masuco } });
+    });
+
     revalidatePath("/dashboard");
     revalidatePath("/incidents");
     return { success: true, data: { masuco } };
@@ -153,13 +281,20 @@ export async function saveAnalysisIncident(
       return { success: false, error: "Dữ liệu phân tích không hợp lệ." };
     }
 
-    const res = await saveAnalysisToDB(masuco, parseResult.data, isApprove);
-    if (!res.success) {
-      return {
-        success: false,
-        error: res.error || "Lưu kết quả phân tích không thành công.",
-      };
-    }
+    const dataToSave = {
+      ...parseResult.data,
+      ...(isApprove !== undefined ? { duyet: isApprove } : {}),
+    };
+
+    await prisma.dangky_phantichsuco.upsert({
+      where: { masuco },
+      create: {
+        masuco,
+        ...dataToSave,
+      },
+      update: dataToSave,
+    });
+
     revalidatePath("/dashboard");
     revalidatePath("/incidents");
     return { success: true, data: { masuco } };

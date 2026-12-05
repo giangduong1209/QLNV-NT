@@ -11,22 +11,19 @@ export default async function DashboardPage({
 }: DashboardPageProps) {
   const params = await searchParams;
   const masucoRaw = params?.masuco;
-  const masuco = masucoRaw ? parseInt(masucoRaw) : undefined;
+  const masuco = masucoRaw ? parseInt(masucoRaw, 10) : undefined;
+  const validMasuco = masuco && !isNaN(masuco) ? masuco : undefined;
 
-  // Fetch lookup tables & incident detail song song
-  const lookupData = await getLookupData();
-
-  let initialData = null;
-  if (masuco && !isNaN(masuco)) {
-    const result = await getSuCoDetail(masuco);
-    initialData = result.data ?? null;
-  }
+  const [lookupData, detailResult] = await Promise.all([
+    getLookupData(),
+    validMasuco ? getSuCoDetail(validMasuco) : Promise.resolve(null),
+  ]);
 
   return (
     <IncidentReportForm
-      initialData={initialData}
+      initialData={detailResult?.data ?? null}
       lookupData={lookupData}
-      isNew={!masuco}
+      isNew={!validMasuco}
     />
   );
 }
