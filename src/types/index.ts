@@ -116,7 +116,6 @@ export interface PhanLoaiBanDauItem {
 
 export interface DanhGiaBanDauItem {
   madanhgia: number;
-  mamucdo: string | null;
   tendanhgia: string | null;
 }
 

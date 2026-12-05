@@ -717,6 +717,8 @@ export async function getComprehensiveIncidentExportData(
       trangThai = pt.duyet === true ? "Đã duyệt" : "Đã phân tích (Chưa duyệt)";
     }
 
+    console.log({ item });
+
     // A. Thêm vào mảng Notification Rows (19 trường)
     notificationRows.push({
       stt: index + 1,
