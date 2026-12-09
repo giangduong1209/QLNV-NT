@@ -2,6 +2,7 @@
 
 import { cacheLife, cacheTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { verifySession } from "@/lib/session";
 import { DANH_MUC_PHAI } from "@/constants/department";
 import type { CauseSubItem, LookupData } from "@/types";
 
@@ -17,9 +18,23 @@ function toCauseSubItems<T extends Record<string, unknown>>(
   });
 }
 
-// ─── Fetch lookup tables trực tiếp từ DB (dùng 'use cache' directive) ───────
+const EMPTY_LOOKUP_DATA: LookupData = {
+  loaiSuCo: [],
+  tenSuCo: [],
+  hinhThuc: [],
+  phai: DANH_MUC_PHAI,
+  doiTuong: [],
+  phong: [],
+  phongNoi: [],
+  phanLoaiBanDau: [],
+  danhGiaBanDau: [],
+  tonThuongNguoiBenh: [],
+  tonThuongToChuc: [],
+  causeMaxOptionsMap: {},
+  causeSubItemsMap: {},
+};
 
-export async function getLookupData(): Promise<LookupData> {
+async function fetchCachedLookupData(): Promise<LookupData> {
   "use cache";
   cacheLife("days");
   cacheTag("lookup-data");
@@ -213,20 +228,17 @@ export async function getLookupData(): Promise<LookupData> {
     };
   } catch (error) {
     console.error("getLookupData error:", error);
-    return {
-      loaiSuCo: [],
-      tenSuCo: [],
-      hinhThuc: [],
-      phai: DANH_MUC_PHAI,
-      doiTuong: [],
-      phong: [],
-      phongNoi: [],
-      phanLoaiBanDau: [],
-      danhGiaBanDau: [],
-      tonThuongNguoiBenh: [],
-      tonThuongToChuc: [],
-      causeMaxOptionsMap: {},
-      causeSubItemsMap: {},
-    };
+    return EMPTY_LOOKUP_DATA;
   }
+}
+
+// ─── Entrypoint kiểm tra session trước khi đọc cache danh mục ────────────────
+
+export async function getLookupData(): Promise<LookupData> {
+  const session = await verifySession();
+  if (!session) {
+    return EMPTY_LOOKUP_DATA;
+  }
+
+  return fetchCachedLookupData();
 }

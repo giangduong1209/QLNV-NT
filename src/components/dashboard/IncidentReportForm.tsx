@@ -1,26 +1,24 @@
 "use client";
 
 import { useState, useEffect, useMemo, useCallback } from "react";
-import { useForm, Controller, useWatch } from "react-hook-form";
+import { useForm, Controller } from "react-hook-form";
 import { useRouter } from "next/navigation";
 import { TimePicker } from "@/components/ui/TimePicker";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { FormFieldControl } from "@/components/ui/FormFieldControl";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
-import { useToast } from "@/components/ui/ToastProvider";
-import { useEditMode } from "@/store/use-edit-mode-store";
+import { toast } from "@/store/use-toast-store";
+import { useEditModeStore } from "@/store/use-edit-mode-store";
 import { saveIncident, getPreviewSoSuCo } from "@/actions/incidents";
 import type { SuCoDetail, IncidentFormValues, LookupData } from "@/types";
-import { toDate, todayStr } from "@/utils";
-import { CO_KHONG_OPTIONS, NOTIFICATION_FIELDS } from "@/constants";
 import {
-  buildDefaultValues,
-  buildPhongOptions,
-  buildPhongNoiOptions,
-  buildTenSuCoList,
-  buildSavePayload,
-} from "./dashboard.helpers";
-import { buildDoiTuongScOptions } from "@/utils/phong-helpers";
+  toDate,
+  todayStr,
+  buildPhongSelectOptions,
+  buildDoiTuongScOptions,
+} from "@/utils";
+import { CO_KHONG_OPTIONS, NOTIFICATION_FIELDS } from "@/constants";
+import { buildDefaultValues, buildSavePayload } from "./dashboard.helpers";
 
 interface IncidentReportFormProps {
   initialData: SuCoDetail | null;
@@ -35,16 +33,14 @@ export function IncidentReportForm({
 }: IncidentReportFormProps) {
   const router = useRouter();
 
-  const toast = useToast();
-
-  const {
-    isEditing,
-    setIsEditing,
-    setDisableEditButton,
-    setIncidentStatus,
-    setIsSubmitting,
-    registerSubmitHandler,
-  } = useEditMode();
+  const isEditing = useEditModeStore((state) => state.isEditing);
+  const setIsEditing = useEditModeStore((state) => state.setIsEditing);
+  const setActiveIncident = useEditModeStore(
+    (state) => state.setActiveIncident,
+  );
+  const setSubmittingAction = useEditModeStore(
+    (state) => state.setSubmittingAction,
+  );
 
   const {
     register,
@@ -59,8 +55,6 @@ export function IncidentReportForm({
   });
 
   const canEdit = isNew || isEditing;
-  const selectedLoaiSuCo = useWatch({ control, name: "maloaiscyk" });
-  const currentTenSuCo = useWatch({ control, name: "tensuco" });
   const [isSaving, setIsSaving] = useState(false);
 
   const loaiSuCoOptions = useMemo(
@@ -74,29 +68,11 @@ export function IncidentReportForm({
   );
 
   const phongOptions = useMemo(
-    () => buildPhongOptions(lookupData),
+    () => buildPhongSelectOptions(lookupData),
     [lookupData],
   );
 
-  const phongXayRaSuCoOptions = useMemo(
-    () => buildPhongOptions(lookupData),
-    [lookupData],
-  );
-
-  const tenSuCoList = useMemo(
-    () => buildTenSuCoList(lookupData, selectedLoaiSuCo, currentTenSuCo),
-    [lookupData, selectedLoaiSuCo, currentTenSuCo],
-  );
-
-  const tenSuCoSelectOptions = useMemo(
-    () => [
-      ...tenSuCoList.map((item) => ({
-        value: item.tensucoyk ?? "",
-        label: String(item.tensucoyk ?? ""),
-      })),
-    ],
-    [tenSuCoList],
-  );
+  const phongXayRaSuCoOptions = phongOptions;
 
   const doiTuongScOptions = useMemo(
     () => buildDoiTuongScOptions(lookupData),
@@ -122,14 +98,15 @@ export function IncidentReportForm({
       }
 
       setIsSaving(true);
+      setSubmittingAction("save");
 
       const masuco = initialData?.sucoykhoa?.masuco ?? null;
 
       const payload = buildSavePayload(values);
-      console.log({ payload });
 
       const result = await saveIncident(masuco, payload);
       setIsSaving(false);
+      setSubmittingAction(null);
 
       if (result.success && result.data?.masuco) {
         toast.success("Lưu thông tin sự cố thành công!");
@@ -139,35 +116,30 @@ export function IncidentReportForm({
         toast.error(result.error ?? "Lưu không thành công. Vui lòng thử lại.");
       }
     },
-    [initialData, router, setIsEditing, toast],
+    [initialData, router, setIsEditing, setSubmittingAction],
   );
 
   const onError = useCallback(() => {
     toast.error("Vui lòng kiểm tra và nhập đầy đủ các thông tin bắt buộc!");
-  }, [toast]);
+  }, []);
 
   useEffect(() => {
-    const daPhanTich = !!initialData?.phantichsuco;
-    const daDuyet = !!initialData?.phantichsuco?.duyet;
-    setIncidentStatus({ daPhanTich, daDuyet });
+    if (initialData?.sucoykhoa) {
+      setActiveIncident({
+        masuco: initialData.sucoykhoa.masuco,
+        ngaysuco: initialData.sucoykhoa.ngaysuco,
+        maphong: initialData.sucoykhoa.maphong,
+        daPhanTich: Boolean(initialData.phantichsuco),
+        daDuyet: Boolean(initialData.phantichsuco?.duyet),
+      });
+    } else {
+      setActiveIncident(null);
+    }
+
     return () => {
-      setIncidentStatus({ daPhanTich: false, daDuyet: false });
+      setActiveIncident(null);
     };
-  }, [initialData, setIncidentStatus]);
-
-  useEffect(() => {
-    setIsSubmitting(isSaving, "save");
-  }, [isSaving, setIsSubmitting]);
-
-  // Đăng ký submit handler với Zustand Store
-  useEffect(() => {
-    registerSubmitHandler(() => {
-      handleSubmit(onSubmit, onError)();
-    });
-    return () => {
-      registerSubmitHandler(null);
-    };
-  }, [registerSubmitHandler, handleSubmit, onSubmit, onError]);
+  }, [initialData, setActiveIncident]);
 
   useEffect(() => {
     const date = todayStr();
@@ -177,7 +149,6 @@ export function IncidentReportForm({
 
     reset(buildDefaultValues(initialData, lookupData, date, time));
     setIsEditing(isNew);
-    setDisableEditButton(isNew);
 
     if (isNew) {
       getPreviewSoSuCo().then((res) => {
@@ -188,20 +159,13 @@ export function IncidentReportForm({
     }
 
     return () => {
-      setDisableEditButton(false);
+      setIsEditing(false);
     };
-  }, [
-    initialData,
-    lookupData,
-    isNew,
-    reset,
-    setValue,
-    setIsEditing,
-    setDisableEditButton,
-  ]);
+  }, [initialData, lookupData, isNew, reset, setValue, setIsEditing]);
 
   return (
     <form
+      id="incident-report-form"
       onSubmit={handleSubmit(onSubmit, onError)}
       className="ql-form-container"
     >

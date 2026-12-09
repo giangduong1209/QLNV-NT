@@ -1,9 +1,21 @@
+import "server-only";
 import ExcelJS from "exceljs";
 import { prisma } from "@/lib/prisma";
 import { getLookupData } from "@/actions/lookup";
 import { buildIncidentQueryFilter } from "@/lib/incident-filter";
-import { CAUSES_LEFT_DEFAULT, CAUSES_RIGHT_DEFAULT } from "@/constants";
-import { formatDate, toTimeStr, todayStr, getAnalysisLabel } from "@/utils";
+import {
+  CAUSES_LEFT_DEFAULT,
+  CAUSES_RIGHT_DEFAULT,
+  YES_NO_UNKNOWN_LABELS,
+} from "@/constants";
+import {
+  formatDate,
+  toTimeStr,
+  todayStr,
+  getAnalysisLabel,
+  normalizeYesNoOption,
+  parseCommaSeparatedIds,
+} from "@/utils";
 import type { CauseSubItem, FilterParams } from "@/types";
 
 export interface IncidentNotificationExportRow {
@@ -293,8 +305,12 @@ function formatExportDateTime(dt: Date | string | null | undefined): string {
 }
 
 function formatBooleanCell(value: string | boolean | null | undefined): string {
-  if (value === true || value === "true" || value === "Có") return "Có";
-  if (value === false || value === "false" || value === "Không") return "Không";
+  const normalized = normalizeYesNoOption(value);
+  if (normalized in YES_NO_UNKNOWN_LABELS) {
+    return YES_NO_UNKNOWN_LABELS[
+      normalized as keyof typeof YES_NO_UNKNOWN_LABELS
+    ];
+  }
   return "—";
 }
 
@@ -314,10 +330,7 @@ function formatCausesText(
   for (const def of allCauseDefinitions) {
     const rawVal = phanTich[def.key];
     if (rawVal && typeof rawVal === "string" && rawVal.trim() !== "") {
-      const selectedIds = rawVal
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean);
+      const selectedIds = parseCommaSeparatedIds(rawVal);
       const subItems = causeSubItemsMap?.[def.key] ?? [];
       const subItemMap = new Map(
         subItems.map((item) => [String(item.id), item.name]),
@@ -511,13 +524,15 @@ async function getComprehensiveIncidentExportData(
       .filter(Boolean)
       .join(" | ");
 
-    let viTri =
+    const viTriBase =
       tenPhong && tenPhongNoi
         ? `${tenPhong} - ${tenPhongNoi}`
-        : tenPhong || tenPhongNoi || "—";
-    if (item.vitricuthe) {
-      viTri += ` (${item.vitricuthe})`;
-    }
+        : tenPhong || tenPhongNoi;
+    const viTri = item.vitricuthe
+      ? viTriBase
+        ? `${viTriBase} (${item.vitricuthe})`
+        : item.vitricuthe
+      : viTriBase || "—";
 
     const moTa = item.mota || (pt?.mota as string) || "—";
     const trangThai = pt

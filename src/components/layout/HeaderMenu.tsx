@@ -3,7 +3,7 @@
 import { useTransition } from "react";
 import Image from "next/image";
 import { logout } from "@/actions/auth";
-import { useEditMode } from "@/store/use-edit-mode-store";
+import { useEditModeStore } from "@/store/use-edit-mode-store";
 
 interface HeaderMenuProps {
   userName?: string;
@@ -11,7 +11,7 @@ interface HeaderMenuProps {
 
 export function HeaderMenu({ userName }: HeaderMenuProps) {
   const [isPending, startTransition] = useTransition();
-  const { resetState } = useEditMode();
+  const resetState = useEditModeStore((state) => state.resetState);
 
   const handleLogout = () => {
     // Xóa bộ nhớ Client Storage (sessionStorage, localStorage)

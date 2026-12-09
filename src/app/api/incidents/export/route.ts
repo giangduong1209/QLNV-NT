@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireVerifiedUser } from "@/lib/dal";
 import { generateIncidentExportWorkbook } from "@/lib/incident-export";
 import type { AnalysisStatus } from "@/types";
 
@@ -6,6 +7,13 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   try {
+    const auth = await requireVerifiedUser();
+    if (!auth) {
+      return NextResponse.json(
+        { success: false, error: "Phiên đăng nhập không hợp lệ." },
+        { status: 401 },
+      );
+    }
     const searchParams = request.nextUrl.searchParams;
 
     const mode = searchParams.get("mode") || "full";

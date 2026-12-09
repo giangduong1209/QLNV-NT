@@ -1,6 +1,7 @@
 // Causes Matrix & Injury Field Constants
 
 import type { SelectOption } from "@/types";
+import { YES_NO_UNKNOWN_LABELS } from "./form";
 
 export interface CauseItem {
   causeKey: string;
@@ -10,21 +11,13 @@ export interface CauseItem {
 
 // Bảng từ điển ánh xạ chuẩn hóa cho phân tích sự cố (Single Source of Truth)
 export const ANALYSIS_FIELD_LABELS = {
-  cgthaoluan: {
-    "0": "Không",
-    "1": "Có",
-    "2": "Không ghi nhận",
-  },
+  cgthaoluan: YES_NO_UNKNOWN_LABELS,
 } as const;
 
 // Tự động sinh danh sách Options cho các thẻ <select> trên Form
 export const CGTHAOLUAN_OPTIONS: SelectOption[] = Object.entries(
   ANALYSIS_FIELD_LABELS.cgthaoluan,
 ).map(([value, label]) => ({ value, label }));
-
-// Map tra cứu nhanh (tái sử dụng từ điển, tương thích ngược)
-export const CGTHAOLUAN_MAP: Record<string, string> =
-  ANALYSIS_FIELD_LABELS.cgthaoluan;
 
 export const CAUSES_LEFT_DEFAULT: CauseItem[] = [
   {

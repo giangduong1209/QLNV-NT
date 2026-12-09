@@ -5,11 +5,8 @@ import { useForm, Controller } from "react-hook-form";
 import { useRouter } from "next/navigation";
 import { TimePicker } from "../ui/TimePicker";
 import { DatePicker } from "../ui/DatePicker";
-import { useToast } from "../ui/ToastProvider";
-import {
-  useEditMode,
-  type FormSubmitAction,
-} from "@/store/use-edit-mode-store";
+import { toast } from "@/store/use-toast-store";
+import { useEditModeStore } from "@/store/use-edit-mode-store";
 import { saveAnalysisIncident } from "@/actions/incidents";
 import type { LookupData, SuCoDetail, ConfirmForm } from "@/types";
 import { MultiSelect } from "../ui/MultiSelect";
@@ -18,7 +15,9 @@ import {
   todayStr,
   toNullableString,
   checkIsAdmin,
-  buildPhongOptions,
+  buildPhongSelectOptions,
+  buildTonThuongOptions,
+  buildTonThuongToChucOptions,
 } from "@/utils";
 import {
   CAUSES_LEFT_DEFAULT,
@@ -29,10 +28,6 @@ import {
 import {
   buildDefaultValues,
   buildCauseItemsFromLookup,
-  buildTonThuongNC1Options,
-  buildTonThuongNC2Options,
-  buildTonThuongNC3Options,
-  buildTonThuongToChucOptions,
   type ResolvedCauseItem,
 } from "./incidents.helpers";
 
@@ -48,24 +43,15 @@ export function IncidentAnalysisForm({
   userRole,
 }: IncidentAnalysisFormProps) {
   const router = useRouter();
-  const toast = useToast();
-  const {
-    isEditing,
-    setIsEditing,
-    setDisableEditButton,
-    setDisableApproveButton,
-    setIncidentStatus,
-    setIsSubmitting,
-    registerSubmitHandler,
-  } = useEditMode();
-  const [isSaving, setIsSaving] = useState(false);
-  const [currentAction, setCurrentAction] = useState<"save" | "approve">(
-    "save",
+  const isEditing = useEditModeStore((state) => state.isEditing);
+  const setIsEditing = useEditModeStore((state) => state.setIsEditing);
+  const setActiveIncident = useEditModeStore(
+    (state) => state.setActiveIncident,
   );
-
-  useEffect(() => {
-    setIsSubmitting(isSaving, currentAction);
-  }, [isSaving, currentAction, setIsSubmitting]);
+  const setSubmittingAction = useEditModeStore(
+    (state) => state.setSubmittingAction,
+  );
+  const [isSaving, setIsSaving] = useState(false);
 
   const suco = initialData?.sucoykhoa;
   const phanTich = initialData?.phantichsuco;
@@ -75,22 +61,22 @@ export function IncidentAnalysisForm({
   });
 
   const phongOptions = useMemo(
-    () => buildPhongOptions(lookupData),
+    () => buildPhongSelectOptions(lookupData),
     [lookupData],
   );
 
   const tonThuongNC1Options = useMemo(
-    () => buildTonThuongNC1Options(lookupData),
+    () => buildTonThuongOptions(lookupData, "NC1"),
     [lookupData],
   );
 
   const tonThuongNC2Options = useMemo(
-    () => buildTonThuongNC2Options(lookupData),
+    () => buildTonThuongOptions(lookupData, "NC2"),
     [lookupData],
   );
 
   const tonThuongNC3Options = useMemo(
-    () => buildTonThuongNC3Options(lookupData),
+    () => buildTonThuongOptions(lookupData, "NC3"),
     [lookupData],
   );
 
@@ -119,35 +105,25 @@ export function IncidentAnalysisForm({
   const daDuyet = !!phanTich?.duyet;
   const isAdmin = checkIsAdmin(userRole);
 
-  console.log({ userRole });
-
   useEffect(() => {
-    if (!suco) {
-      setDisableEditButton(true);
-      setDisableApproveButton(true);
-      setIncidentStatus({ daPhanTich: false, daDuyet: false });
+    if (suco) {
+      setActiveIncident({
+        masuco: suco.masuco,
+        ngaysuco: suco.ngaysuco,
+        maphong: suco.maphong,
+        daPhanTich,
+        daDuyet,
+      });
     } else {
-      setDisableEditButton(!daPhanTich);
-      setDisableApproveButton(daDuyet);
-      setIncidentStatus({ daPhanTich, daDuyet });
+      setActiveIncident(null);
     }
+
     return () => {
       setIsEditing(false);
-      setDisableEditButton(false);
-      setDisableApproveButton(false);
-      setIncidentStatus({ daPhanTich: false, daDuyet: false });
+      setActiveIncident(null);
     };
-  }, [
-    suco,
-    daPhanTich,
-    daDuyet,
-    setIsEditing,
-    setDisableEditButton,
-    setDisableApproveButton,
-    setIncidentStatus,
-  ]);
+  }, [suco, daPhanTich, daDuyet, setIsEditing, setActiveIncident]);
 
-  const canEditGeneral = Boolean(suco) && (!daPhanTich || isEditing);
   const canEditExpert = Boolean(suco) && isAdmin && (!daPhanTich || isEditing);
 
   const onSubmit = useCallback(
@@ -172,7 +148,7 @@ export function IncidentAnalysisForm({
         return;
       }
 
-      setCurrentAction(isApprove ? "approve" : "save");
+      setSubmittingAction(isApprove ? "approve" : "save");
       setIsSaving(true);
 
       const payload = {
@@ -218,6 +194,7 @@ export function IncidentAnalysisForm({
       );
 
       setIsSaving(false);
+      setSubmittingAction(null);
 
       if (result.success) {
         toast.success(
@@ -233,23 +210,12 @@ export function IncidentAnalysisForm({
         );
       }
     },
-    [suco, setIsEditing, router, toast],
+    [suco, setIsEditing, setSubmittingAction, router],
   );
 
   const onError = useCallback(() => {
     toast.error("Vui lòng kiểm tra và nhập đầy đủ các thông tin bắt buộc!");
-  }, [toast]);
-
-  // Đăng ký submit handler với Zustand Store
-  useEffect(() => {
-    registerSubmitHandler((actionType?: FormSubmitAction) => {
-      const isApprove = actionType === "approve";
-      handleSubmit((values) => onSubmit(values, isApprove), onError)();
-    });
-    return () => {
-      registerSubmitHandler(null);
-    };
-  }, [registerSubmitHandler, handleSubmit, onSubmit, onError]);
+  }, []);
 
   const renderCauseRow = (causeItem: ResolvedCauseItem) => (
     <div
@@ -304,7 +270,13 @@ export function IncidentAnalysisForm({
 
   return (
     <form
-      onSubmit={handleSubmit((values) => onSubmit(values, false), onError)}
+      id="incident-analysis-form"
+      onSubmit={(e) => {
+        const submitter = (e.nativeEvent as SubmitEvent)
+          .submitter as HTMLButtonElement | null;
+        const isApprove = submitter?.value === "approve";
+        handleSubmit((values) => onSubmit(values, isApprove), onError)(e);
+      }}
       className="ql-form-container"
     >
       {isSaving && (

@@ -11,16 +11,8 @@ import {
   safeToString,
   safeParseInt,
   toNullableString,
-  formatBooleanOption,
-  parseBooleanOption,
-  buildPhongSelectOptions,
-  buildPhongNoiSelectOptions,
+  normalizeYesNoOption,
 } from "@/utils";
-
-export {
-  buildPhongSelectOptions as buildPhongOptions,
-  buildPhongNoiSelectOptions as buildPhongNoiOptions,
-};
 
 export function buildDefaultValues(
   initialData: SuCoDetail | null,
@@ -71,10 +63,10 @@ export function buildDefaultValues(
     xulybandau: suco?.xulybandau ?? "",
     nguyennhangoc: suco?.nguyennhangoc ?? "",
     giaiphaptranhlaplai: suco?.giaiphaptranhlaplai ?? "",
-    thongbaobacsy: formatBooleanOption(suco?.thongbaobacsy),
-    thongbaonguoinha: formatBooleanOption(suco?.thongbaonguoinha),
-    ghinhan: formatBooleanOption(suco?.ghinhan),
-    thongbaonguoibenh: formatBooleanOption(suco?.thongbaonguoibenh),
+    thongbaobacsy: normalizeYesNoOption(suco?.thongbaobacsy),
+    thongbaonguoinha: normalizeYesNoOption(suco?.thongbaonguoinha),
+    ghinhan: normalizeYesNoOption(suco?.ghinhan),
+    thongbaonguoibenh: normalizeYesNoOption(suco?.thongbaonguoibenh),
     phanloaibandau: safeToString(suco?.phanloaibandau),
     danhgiabandau: safeToString(suco?.danhgiabandau),
     hotennguoibaocao: suco?.hotennguoibaocao ?? "",
@@ -83,44 +75,6 @@ export function buildDefaultValues(
     chungkien1: suco?.chungkien1 ?? "",
     chungkien2: suco?.chungkien2 ?? "",
   };
-}
-
-export function buildTenSuCoList(
-  lookupData: LookupData,
-  selectedLoaiSuCo?: string,
-  currentTenSuCo?: string,
-) {
-  const filtered = selectedLoaiSuCo
-    ? lookupData.tenSuCo.filter(
-        (item) => safeToString(item.maloaiscyk) === selectedLoaiSuCo,
-      )
-    : lookupData.tenSuCo;
-
-  const result = [...filtered];
-  if (currentTenSuCo) {
-    const exists = result.some(
-      (tenSuCoItem) =>
-        tenSuCoItem.tensucoyk === currentTenSuCo ||
-        safeToString(tenSuCoItem.idscyk) === currentTenSuCo,
-    );
-    if (!exists) {
-      const matchInLookup = lookupData.tenSuCo.find(
-        (tenSuCoItem) =>
-          tenSuCoItem.tensucoyk === currentTenSuCo ||
-          safeToString(tenSuCoItem.idscyk) === currentTenSuCo,
-      );
-      if (matchInLookup) {
-        result.push(matchInLookup);
-      } else {
-        result.push({
-          idscyk: -1,
-          maloaiscyk: null,
-          tensucoyk: currentTenSuCo,
-        });
-      }
-    }
-  }
-  return result;
 }
 
 export function buildSavePayload(
@@ -145,10 +99,10 @@ export function buildSavePayload(
     xulybandau: toNullableString(values.xulybandau),
     nguyennhangoc: toNullableString(values.nguyennhangoc),
     giaiphaptranhlaplai: toNullableString(values.giaiphaptranhlaplai),
-    thongbaobacsy: parseBooleanOption(values.thongbaobacsy),
-    thongbaonguoinha: parseBooleanOption(values.thongbaonguoinha),
-    ghinhan: parseBooleanOption(values.ghinhan),
-    thongbaonguoibenh: parseBooleanOption(values.thongbaonguoibenh),
+    thongbaobacsy: toNullableString(values.thongbaobacsy),
+    thongbaonguoinha: toNullableString(values.thongbaonguoinha),
+    ghinhan: toNullableString(values.ghinhan),
+    thongbaonguoibenh: toNullableString(values.thongbaonguoibenh),
     phanloaibandau: safeParseInt(values.phanloaibandau),
     danhgiabandau: safeParseInt(values.danhgiabandau),
     hotennguoibaocao: toNullableString(values.hotennguoibaocao),

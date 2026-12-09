@@ -2,8 +2,9 @@
 
 import { useState, useEffect, useCallback, useRef, Suspense } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEditMode } from "@/store/use-edit-mode-store";
-import { useToast } from "@/components/ui/ToastProvider";
+import { useShallow } from "zustand/react/shallow";
+import { useEditModeStore } from "@/store/use-edit-mode-store";
+import { toast } from "@/store/use-toast-store";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { deleteIncident } from "@/actions/incidents";
 import { checkIsAdmin, todayStr } from "@/utils";
@@ -17,19 +18,21 @@ function StatusBarContent({ userRole }: StatusBarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const toast = useToast();
   const {
     isEditing,
     setIsEditing,
-    disableEditButton,
-    disableApproveButton,
-    daPhanTich,
-    daDuyet,
-    isSubmitting,
-    submitAction,
-    triggerSubmit,
+    submittingAction,
+    activeIncident,
     currentFilter,
-  } = useEditMode();
+  } = useEditModeStore(
+    useShallow((state) => ({
+      isEditing: state.isEditing,
+      setIsEditing: state.setIsEditing,
+      submittingAction: state.submittingAction,
+      activeIncident: state.activeIncident,
+      currentFilter: state.currentFilter,
+    })),
+  );
 
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -127,19 +130,6 @@ function StatusBarContent({ userRole }: StatusBarProps) {
     }
   };
 
-  // Trigger form submit via React context
-  const handleSave = () => {
-    triggerSubmit("save");
-  };
-
-  const handleApprove = () => {
-    if (disableApproveButton) {
-      toast.error("Sự cố này đã được duyệt.");
-      return;
-    }
-    triggerSubmit("approve");
-  };
-
   const handleEdit = () => {
     if (!activeMasuco) {
       toast.error("Vui lòng chọn sự cố để phân tích hoặc duyệt");
@@ -191,19 +181,38 @@ function StatusBarContent({ userRole }: StatusBarProps) {
   };
 
   const isAdmin = checkIsAdmin(userRole);
+  const currentIncident =
+    activeIncident?.masuco === activeMasuco ? activeIncident : null;
+  const daPhanTich = currentIncident?.daPhanTich ?? false;
+  const daDuyet = currentIncident?.daDuyet ?? false;
+  const isSubmitting = submittingAction !== null;
+  const isSavingNow = submittingAction === "save";
+  const isApprovingNow = submittingAction === "approve";
+  const activeFormId = isIncidentsPage
+    ? "incident-analysis-form"
+    : "incident-report-form";
+
+  const canApprove =
+    hasSelectedIncident && !daDuyet && !isSubmitting && !isDeleting;
   const canEdit =
     hasSelectedIncident &&
     !isEditing &&
-    !disableEditButton &&
     !isSubmitting &&
     !isDeleting &&
-    (!isIncidentsPage || isAdmin);
+    (!isIncidentsPage || (isAdmin && daPhanTich));
   const canDelete =
     hasSelectedIncident &&
     !isEditing &&
     !daDuyet &&
     (!daPhanTich || isAdmin) &&
-    (!isIncidentsPage || isAdmin);
+    (!isIncidentsPage || isAdmin) &&
+    !isSubmitting &&
+    !isDeleting;
+  const canSave =
+    !isSubmitting &&
+    (isIncidentsPage
+      ? hasSelectedIncident && isAdmin && (isEditing || !daPhanTich)
+      : !hasSelectedIncident || isEditing);
 
   const handleOpenDeleteModal = () => {
     if (canDelete && activeMasuco) {
@@ -228,11 +237,6 @@ function StatusBarContent({ userRole }: StatusBarProps) {
     }
   };
 
-  const canSave = (isEditing || disableEditButton) && !isSubmitting;
-  const canSaveOnCurrentPage = canSave && (!isIncidentsPage || isAdmin);
-  const isSavingNow = isSubmitting && submitAction === "save";
-  const isApprovingNow = isSubmitting && submitAction === "approve";
-
   return (
     <>
       <div className="ql-status-bar">
@@ -249,9 +253,11 @@ function StatusBarContent({ userRole }: StatusBarProps) {
           ) : (
             isAdmin && (
               <button
+                type="submit"
+                form="incident-analysis-form"
+                value="approve"
                 className="ql-btn-action"
-                onClick={handleApprove}
-                disabled={disableApproveButton || isSubmitting || isDeleting}
+                disabled={!canApprove}
               >
                 {isApprovingNow ? (
                   <svg
@@ -283,11 +289,13 @@ function StatusBarContent({ userRole }: StatusBarProps) {
             <span className="ql-btn-icon-yellow">&#9999;</span> Sửa
           </button>
 
-          {/* Lưu — chỉ active khi đang ở chế độ sửa, sự cố chưa phân tích, hoặc trang khai báo mới */}
+          {/* Lưu — submit trực tiếp tới Form đang hiển thị thông qua thuộc tính form */}
           <button
+            type="submit"
+            form={activeFormId}
+            value="save"
             className="ql-btn-action"
-            onClick={handleSave}
-            disabled={!canSaveOnCurrentPage}
+            disabled={!canSave}
           >
             {isSavingNow ? (
               <svg
@@ -313,7 +321,7 @@ function StatusBarContent({ userRole }: StatusBarProps) {
           <button
             className="ql-btn-action"
             onClick={handleOpenDeleteModal}
-            disabled={!canDelete || isSubmitting || isDeleting}
+            disabled={!canDelete}
           >
             {isDeleting ? (
               <svg

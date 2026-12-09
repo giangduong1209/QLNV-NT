@@ -3,13 +3,12 @@
 import React, { useState, useEffect } from "react";
 import {
   useToastStore,
-  useToast,
   type ToastType,
   type ToastItem,
   type ToastOptions,
 } from "@/store/use-toast-store";
 
-export { useToast, type ToastType, type ToastItem, type ToastOptions };
+export { type ToastType, type ToastItem, type ToastOptions };
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const toasts = useToastStore((state) => state.toasts);

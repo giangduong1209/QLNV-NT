@@ -1,3 +1,4 @@
+import "server-only";
 import { prisma, type Prisma } from "@/lib/prisma";
 import { toDate } from "@/utils";
 import type { FilterParams } from "@/types";

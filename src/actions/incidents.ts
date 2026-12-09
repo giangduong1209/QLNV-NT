@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { getCurrentUser } from "@/lib/dal";
+import { requireVerifiedUser } from "@/lib/dal";
 import { buildIncidentQueryFilter } from "@/lib/incident-filter";
 import { checkIsAdmin, generateRandomIncidentCodeParts } from "@/utils";
 import { IncidentSavePayloadSchema, AnalysisSavePayloadSchema } from "@/types";
@@ -15,6 +15,12 @@ import type {
   ActionResult,
 } from "@/types";
 
+const UNAUTHORIZED_ERROR = "Phiên đăng nhập không hợp lệ hoặc đã hết hạn.";
+
+function isValidMasuco(masuco: number): boolean {
+  return Number.isInteger(masuco) && masuco > 0;
+}
+
 // ============================================================
 // Lấy Mã sự cố ngẫu nhiên dự kiến (Preview cho màn hình Thêm mới)
 // ============================================================
@@ -22,6 +28,11 @@ export async function getPreviewSoSuCo(): Promise<
   ActionResult<{ sosuco: string }>
 > {
   try {
+    const auth = await requireVerifiedUser();
+    if (!auth) {
+      return { success: false, error: UNAUTHORIZED_ERROR };
+    }
+
     const maxRetries = 20;
     for (let i = 0; i < maxRetries; i++) {
       const candidate = generateRandomIncidentCodeParts();
@@ -52,6 +63,11 @@ export async function getSuCoList(
   params: FilterParams,
 ): Promise<ActionResult<SuCoListItem[]>> {
   try {
+    const auth = await requireVerifiedUser();
+    if (!auth) {
+      return { success: false, error: UNAUTHORIZED_ERROR };
+    }
+
     const { where, analyzedSet } = await buildIncidentQueryFilter(params);
     const list = await prisma.dangky_sucoykhoa.findMany({
       where,
@@ -87,6 +103,15 @@ export async function getSuCoDetail(
   masuco: number,
 ): Promise<ActionResult<SuCoDetail>> {
   try {
+    const auth = await requireVerifiedUser();
+    if (!auth) {
+      return { success: false, error: UNAUTHORIZED_ERROR };
+    }
+
+    if (!isValidMasuco(masuco)) {
+      return { success: false, error: "Mã sự cố không hợp lệ." };
+    }
+
     const [sucoykhoa, phantichsuco] = await Promise.all([
       prisma.dangky_sucoykhoa.findUnique({ where: { masuco } }),
       prisma.dangky_phantichsuco.findUnique({ where: { masuco } }),
@@ -117,6 +142,15 @@ export async function saveIncident(
   payload: IncidentSavePayload,
 ): Promise<ActionResult<{ masuco?: number }>> {
   try {
+    const auth = await requireVerifiedUser();
+    if (!auth) {
+      return { success: false, error: UNAUTHORIZED_ERROR };
+    }
+
+    if (masuco !== null && !isValidMasuco(masuco)) {
+      return { success: false, error: "Mã sự cố không hợp lệ." };
+    }
+
     const parseResult = IncidentSavePayloadSchema.safeParse(payload);
     if (!parseResult.success) {
       return { success: false, error: "Dữ liệu sự cố không hợp lệ." };
@@ -220,8 +254,14 @@ export async function deleteIncident(
   masuco: number,
 ): Promise<ActionResult<{ masuco: number }>> {
   try {
-    const user = await getCurrentUser();
-    const userRole = user?.quyen ?? "user";
+    const auth = await requireVerifiedUser();
+    if (!auth) {
+      return { success: false, error: UNAUTHORIZED_ERROR };
+    }
+
+    if (!isValidMasuco(masuco)) {
+      return { success: false, error: "Mã sự cố không hợp lệ." };
+    }
 
     const incidentRecord = await prisma.dangky_sucoykhoa.findUnique({
       where: { masuco },
@@ -245,7 +285,7 @@ export async function deleteIncident(
         };
       }
 
-      if (!checkIsAdmin(userRole)) {
+      if (!checkIsAdmin(auth.role)) {
         return {
           success: false,
           error: "Sự cố đã được phân tích, không được phép xóa.",
@@ -276,6 +316,30 @@ export async function saveAnalysisIncident(
   isApprove?: boolean,
 ): Promise<ActionResult<{ masuco: number }>> {
   try {
+    const auth = await requireVerifiedUser();
+    if (!auth) {
+      return { success: false, error: UNAUTHORIZED_ERROR };
+    }
+
+    if (!checkIsAdmin(auth.role)) {
+      return {
+        success: false,
+        error: "Bạn không có quyền phân tích hoặc duyệt sự cố.",
+      };
+    }
+
+    if (!isValidMasuco(masuco)) {
+      return { success: false, error: "Mã sự cố không hợp lệ." };
+    }
+
+    const incidentExists = await prisma.dangky_sucoykhoa.findUnique({
+      where: { masuco },
+      select: { masuco: true },
+    });
+    if (!incidentExists) {
+      return { success: false, error: "Không tìm thấy sự cố cần phân tích." };
+    }
+
     const parseResult = AnalysisSavePayloadSchema.safeParse(payload);
     if (!parseResult.success) {
       return { success: false, error: "Dữ liệu phân tích không hợp lệ." };

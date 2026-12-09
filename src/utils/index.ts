@@ -4,8 +4,8 @@ export {
   safeToString,
   safeParseInt,
   toNullableString,
-  formatBooleanOption,
-  parseBooleanOption,
+  normalizeYesNoOption,
+  parseCommaSeparatedIds,
   checkIsAdmin,
   generateRandomIncidentCodeParts,
   getAnalysisLabel,
@@ -13,8 +13,9 @@ export {
 
 export {
   buildPhongSelectOptions,
-  buildPhongSelectOptions as buildPhongOptions,
+  buildDoiTuongScOptions,
   buildPhongNoiSelectOptions,
-  buildPhongNoiSelectOptions as buildPhongNoiOptions,
   buildDepartmentSelectOptions,
+  buildTonThuongOptions,
+  buildTonThuongToChucOptions,
 } from "./phong-helpers";

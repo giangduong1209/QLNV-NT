@@ -20,23 +20,19 @@ export interface ToastOptions {
 export interface ToastState {
   toasts: ToastItem[];
   showToast: (type: ToastType, message: string, options?: ToastOptions) => void;
-  success: (message: string, options?: ToastOptions) => void;
-  error: (message: string, options?: ToastOptions) => void;
-  warning: (message: string, options?: ToastOptions) => void;
-  info: (message: string, options?: ToastOptions) => void;
   removeToast: (id: string) => void;
 }
 
-export const useToastStore = create<ToastState>((set, get) => ({
+export const useToastStore = create<ToastState>((set) => ({
   toasts: [],
 
-  removeToast: (id: string) => {
+  removeToast: (id) => {
     set((state) => ({
       toasts: state.toasts.filter((t) => t.id !== id),
     }));
   },
 
-  showToast: (type: ToastType, message: string, options?: ToastOptions) => {
+  showToast: (type, message, options) => {
     const id = Math.random().toString(36).substring(2, 9);
     const newToast: ToastItem = {
       id,
@@ -49,43 +45,20 @@ export const useToastStore = create<ToastState>((set, get) => ({
       toasts: [...state.toasts, newToast],
     }));
   },
-
-  success: (message: string, options?: ToastOptions) => {
-    get().showToast("success", message, options);
-  },
-
-  error: (message: string, options?: ToastOptions) => {
-    get().showToast("error", message, options);
-  },
-
-  warning: (message: string, options?: ToastOptions) => {
-    get().showToast("warning", message, options);
-  },
-
-  info: (message: string, options?: ToastOptions) => {
-    get().showToast("info", message, options);
-  },
 }));
 
 /**
- * Custom hook useToast() tương thích 100% với các component hiện tại
+ * Helper gọi toast trực tiếp mà không cần subscribe state `toasts` (tránh re-render component)
  */
-export function useToast() {
-  const toasts = useToastStore((state) => state.toasts);
-  const showToast = useToastStore((state) => state.showToast);
-  const success = useToastStore((state) => state.success);
-  const error = useToastStore((state) => state.error);
-  const warning = useToastStore((state) => state.warning);
-  const info = useToastStore((state) => state.info);
-  const removeToast = useToastStore((state) => state.removeToast);
-
-  return {
-    toasts,
-    showToast,
-    success,
-    error,
-    warning,
-    info,
-    removeToast,
-  };
-}
+export const toast = {
+  show: (type: ToastType, message: string, options?: ToastOptions) =>
+    useToastStore.getState().showToast(type, message, options),
+  success: (message: string, options?: ToastOptions) =>
+    useToastStore.getState().showToast("success", message, options),
+  error: (message: string, options?: ToastOptions) =>
+    useToastStore.getState().showToast("error", message, options),
+  warning: (message: string, options?: ToastOptions) =>
+    useToastStore.getState().showToast("warning", message, options),
+  info: (message: string, options?: ToastOptions) =>
+    useToastStore.getState().showToast("info", message, options),
+};
