@@ -35,25 +35,26 @@ function SidebarContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const pathname = usePathname();
+
   const setCurrentFilter = useEditModeStore((state) => state.setCurrentFilter);
   const activeIncident = useEditModeStore((state) => state.activeIncident);
 
   const masucoParam = searchParams.get("masuco");
   const activeMasuco = masucoParam ? parseInt(masucoParam, 10) : null;
 
+  const suCoListRef = useRef<SuCoListItem[]>([]);
+  const lastSyncedKeyRef = useRef<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const [suCoList, setSuCoList] = useState<SuCoListItem[]>([]);
-  const suCoListRef = useRef<SuCoListItem[]>([]);
+  const [departmentOptions, setDepartmentOptions] = useState<SelectOption[]>(
+    [],
+  );
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [hasSearched, setHasSearched] = useState(false);
 
   useEffect(() => {
     suCoListRef.current = suCoList;
   }, [suCoList]);
-  const lastSyncedKeyRef = useRef<string | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [departmentOptions, setDepartmentOptions] = useState<SelectOption[]>(
-    [],
-  );
 
   const { register, handleSubmit, setValue, getValues, reset, control } =
     useForm<SidebarFilterFormValues>({
@@ -117,6 +118,7 @@ function SidebarContent() {
 
     // Đặt ngày hôm nay làm mặc định (chỉ chạy ở phía Client sau mount -> tránh hydration mismatch)
     // Khôi phục bộ lọc đã lưu từ sessionStorage (nếu có sẽ ghi đè)
+
     let initialValues: SidebarFilterFormValues = {
       ...getValues(),
       tuNgayDate: todayStr(),
@@ -165,7 +167,11 @@ function SidebarContent() {
       return;
     }
 
-    if (!hasSearched || !activeIncident || activeIncident.masuco !== activeMasuco) {
+    if (
+      !hasSearched ||
+      !activeIncident ||
+      activeIncident.masuco !== activeMasuco
+    ) {
       return;
     }
 
@@ -186,7 +192,10 @@ function SidebarContent() {
     const updatedValues = { ...currentValues };
 
     // 1. Kiểm tra trạng thái phân tích: nếu sự cố chưa phân tích mà bộ lọc đang chọn DA_PHAN_TICH
-    if (!activeIncident.daPhanTich && currentValues.trangThai === "DA_PHAN_TICH") {
+    if (
+      !activeIncident.daPhanTich &&
+      currentValues.trangThai === "DA_PHAN_TICH"
+    ) {
       updatedValues.trangThai = "TAT_CA";
       shouldUpdateFilter = true;
     }
