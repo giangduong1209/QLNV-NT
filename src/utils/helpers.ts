@@ -22,31 +22,34 @@ export const toNullableString = (
   rawInput && rawInput.trim() !== "" ? rawInput.trim() : null;
 
 /**
- * Format giá trị boolean/string option cho select ("true" | "false" | "")
+ * Chuẩn hóa giá trị Có/Không/Không ghi nhận sang mã option ("1" | "0" | "2" | "")
+ * Hỗ trợ tương thích cả dữ liệu cũ dạng boolean / "true" / "false" / "Có" / "Không"
  */
-export function formatBooleanOption(
+export function normalizeYesNoOption(
   optionValue: boolean | string | null | undefined,
 ): string {
-  if (optionValue === true || optionValue === "true" || optionValue === "Có")
-    return "true";
-  if (
-    optionValue === false ||
-    optionValue === "false" ||
-    optionValue === "Không"
-  )
-    return "false";
+  if (optionValue === null || optionValue === undefined) return "";
+  if (optionValue === true) return "1";
+  if (optionValue === false) return "0";
+
+  const trimmed = String(optionValue).trim();
+  if (trimmed === "1" || trimmed === "true" || trimmed === "Có") return "1";
+  if (trimmed === "0" || trimmed === "false" || trimmed === "Không") return "0";
+  if (trimmed === "2" || trimmed === "Không ghi nhận") return "2";
   return "";
 }
 
 /**
- * Parse chuỗi boolean option thành boolean | null
+ * Tách chuỗi ID phân cách bởi dấu phẩy thành mảng string ID đã trim
  */
-export function parseBooleanOption(
-  optionValue: string | null | undefined,
-): boolean | null {
-  if (optionValue === "true" || optionValue === "Có") return true;
-  if (optionValue === "false" || optionValue === "Không") return false;
-  return null;
+export function parseCommaSeparatedIds(
+  valueString: string | null | undefined,
+): string[] {
+  if (!valueString) return [];
+  return valueString
+    .split(",")
+    .map((id) => id.trim())
+    .filter(Boolean);
 }
 
 /**

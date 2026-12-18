@@ -1,3 +1,4 @@
+import "server-only";
 import { PrismaClient, Prisma } from "@prisma/client";
 
 const globalForPrisma = globalThis as unknown as {
@@ -11,4 +12,3 @@ if (process.env.NODE_ENV !== "production") {
 }
 
 export type { Prisma };
-

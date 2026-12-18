@@ -1,8 +1,15 @@
 // Form Field & Select Option Constants
 
+export const YES_NO_UNKNOWN_LABELS = {
+  "0": "Không",
+  "1": "Có",
+  "2": "Không ghi nhận",
+} as const;
+
 export const CO_KHONG_OPTIONS = [
-  { value: "true", label: "Có" },
-  { value: "false", label: "Không" },
+  { value: "1", label: YES_NO_UNKNOWN_LABELS["1"] },
+  { value: "0", label: YES_NO_UNKNOWN_LABELS["0"] },
+  { value: "2", label: YES_NO_UNKNOWN_LABELS["2"] },
 ];
 
 export const NOTIFICATION_FIELDS = [

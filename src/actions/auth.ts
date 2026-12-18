@@ -77,8 +77,8 @@ export async function login(
     };
   }
 
-  // 5. Redirect to dashboard (outside try-catch because redirect throws)
-  redirect("/dashboard");
+  // 5. Redirect to home (outside try-catch because redirect throws)
+  redirect("/home");
 }
 
 // ============================================================

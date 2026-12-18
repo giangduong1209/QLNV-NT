@@ -9,12 +9,12 @@ import {
   useRef,
   Suspense,
 } from "react";
-import { useForm, Controller } from "react-hook-form";
+import { useForm, Controller, useWatch } from "react-hook-form";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { TimePicker } from "@/components/ui/TimePicker";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
-import { getSuCoList, getSuCoDetail } from "@/actions/incidents";
+import { getSuCoList } from "@/actions/incidents";
 import { getLookupData } from "@/actions/lookup";
 import { Skeleton } from "@/components/ui/Skeleton";
 import type {
@@ -28,29 +28,38 @@ import {
   toDate,
   buildDepartmentSelectOptions,
 } from "@/utils";
-import { FILTER_STORAGE_KEY } from "@/constants/app";
-import { useEditMode } from "@/store/use-edit-mode-store";
+import { FILTER_STORAGE_KEY, HOME_FILTER_STORAGE_KEY } from "@/constants/app";
+import { useEditModeStore } from "@/store/use-edit-mode-store";
 
 function SidebarContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const pathname = usePathname();
-  const { setCurrentFilter } = useEditMode();
+
+  const setCurrentFilter = useEditModeStore((state) => state.setCurrentFilter);
+  const setAppliedHomeFilter = useEditModeStore(
+    (state) => state.setAppliedHomeFilter,
+  );
+  const activeIncident = useEditModeStore((state) => state.activeIncident);
 
   const masucoParam = searchParams.get("masuco");
   const activeMasuco = masucoParam ? parseInt(masucoParam, 10) : null;
 
+  const suCoListRef = useRef<SuCoListItem[]>([]);
+  const lastSyncedKeyRef = useRef<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const [suCoList, setSuCoList] = useState<SuCoListItem[]>([]);
-  const suCoListRef = useRef(suCoList);
-  suCoListRef.current = suCoList;
-  const [hasSearched, setHasSearched] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [departmentOptions, setDepartmentOptions] = useState<SelectOption[]>(
     [],
   );
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [hasSearched, setHasSearched] = useState(false);
 
-  const { register, handleSubmit, watch, setValue, getValues, reset, control } =
+  useEffect(() => {
+    suCoListRef.current = suCoList;
+  }, [suCoList]);
+
+  const { register, handleSubmit, setValue, getValues, reset, control } =
     useForm<SidebarFilterFormValues>({
       defaultValues: {
         trangThai: "TAT_CA",
@@ -62,8 +71,8 @@ function SidebarContent() {
       },
     });
 
-  const tuNgayTime = watch("tuNgayTime");
-  const denNgayTime = watch("denNgayTime");
+  const tuNgayTime = useWatch({ control, name: "tuNgayTime" });
+  const denNgayTime = useWatch({ control, name: "denNgayTime" });
 
   const departmentSelectOptions = useMemo(
     () => [{ value: "", label: "Tất cả khoa phòng" }, ...departmentOptions],
@@ -72,7 +81,6 @@ function SidebarContent() {
 
   const fetchList = useCallback(
     (values: SidebarFilterFormValues) => {
-      setErrorMsg(null);
       setCurrentFilter(values);
 
       // Lưu bộ lọc hiện tại vào sessionStorage để duy trì khi refresh trang (F5)
@@ -82,27 +90,30 @@ function SidebarContent() {
         console.error("Lỗi khi ghi sessionStorage:", e);
       }
 
-    startTransition(async () => {
-      const result = await getSuCoList({
-        trangThai: values.trangThai,
-        tuNgay: values.tuNgayDate,
-        tuNgayTime: values.tuNgayTime,
-        denNgay: values.denNgayDate,
-        denNgayTime: values.denNgayTime,
-        maphong: values.maphong ? parseInt(values.maphong, 10) : undefined,
+      startTransition(async () => {
+        const result = await getSuCoList({
+          trangThai: values.trangThai,
+          tuNgay: values.tuNgayDate,
+          tuNgayTime: values.tuNgayTime,
+          denNgay: values.denNgayDate,
+          denNgayTime: values.denNgayTime,
+          maphong: values.maphong ? parseInt(values.maphong, 10) : undefined,
+        });
+
+        setHasSearched(true);
+
+        if (result.error) {
+          setErrorMsg(result.error);
+          setSuCoList([]);
+        } else {
+          const list = result.data ?? [];
+          setErrorMsg(null);
+          setSuCoList(list);
+        }
       });
-
-      setHasSearched(true);
-
-      if (result.error) {
-        setErrorMsg(result.error);
-        setSuCoList([]);
-      } else {
-        const list = result.data ?? [];
-        setSuCoList(list);
-      }
-    });
-  }, [setCurrentFilter]);
+    },
+    [setCurrentFilter],
+  );
 
   // Nạp danh mục Khoa & Phòng động và khôi phục bộ lọc từ sessionStorage khi mount
   useEffect(() => {
@@ -110,6 +121,7 @@ function SidebarContent() {
 
     // Đặt ngày hôm nay làm mặc định (chỉ chạy ở phía Client sau mount -> tránh hydration mismatch)
     // Khôi phục bộ lọc đã lưu từ sessionStorage (nếu có sẽ ghi đè)
+
     let initialValues: SidebarFilterFormValues = {
       ...getValues(),
       tuNgayDate: todayStr(),
@@ -134,6 +146,29 @@ function SidebarContent() {
     }
     reset(initialValues);
 
+    // Khôi phục bộ lọc Trang chủ nếu người dùng đã nhấn Nạp trong phiên hiện tại
+    try {
+      const savedHome = sessionStorage.getItem(HOME_FILTER_STORAGE_KEY);
+      if (savedHome) {
+        const parsedHome = JSON.parse(savedHome);
+        if (parsedHome && typeof parsedHome === "object") {
+          const restoredHome: SidebarFilterFormValues = {
+            ...initialValues,
+            ...parsedHome,
+            tuNgayDate: parsedHome.tuNgayDate
+              ? formatDate(parsedHome.tuNgayDate)
+              : "",
+            denNgayDate: parsedHome.denNgayDate
+              ? formatDate(parsedHome.denNgayDate)
+              : "",
+          };
+          setAppliedHomeFilter(restoredHome);
+        }
+      }
+    } catch (e) {
+      console.error("Lỗi khi đọc home filter từ sessionStorage:", e);
+    }
+
     getLookupData()
       .then((data) => {
         if (isMounted) {
@@ -149,87 +184,104 @@ function SidebarContent() {
     return () => {
       isMounted = false;
     };
-  }, [fetchList, getValues, reset]);
+  }, [fetchList, getValues, reset, setAppliedHomeFilter]);
 
-  // Tự động kiểm tra và đồng bộ bộ lọc khi người dùng truy cập trực tiếp URL có ?masuco hoặc thêm mới sự cố
+  // Đồng bộ bộ lọc theo dữ liệu sự cố đã được Server Page tải sẵn (không gọi trùng getSuCoDetail)
   useEffect(() => {
-    if (!activeMasuco) return;
+    if (!activeMasuco) {
+      lastSyncedKeyRef.current = null;
+      return;
+    }
+
+    if (
+      !hasSearched ||
+      !activeIncident ||
+      activeIncident.masuco !== activeMasuco
+    ) {
+      return;
+    }
+
+    const syncKey = `${activeIncident.masuco}:${activeIncident.daPhanTich}:${String(activeIncident.ngaysuco)}:${String(activeIncident.maphong)}`;
+    if (lastSyncedKeyRef.current === syncKey) {
+      return;
+    }
+    lastSyncedKeyRef.current = syncKey;
 
     const isAlreadyInList = suCoListRef.current.some(
-      (item) => item.masuco === activeMasuco,
+      (item) =>
+        item.masuco === activeMasuco &&
+        Boolean(item.daPhanTich) === activeIncident.daPhanTich,
     );
 
-    let isMounted = true;
-    getSuCoDetail(activeMasuco).then((res) => {
-      if (!isMounted || !res.success || !res.data?.sucoykhoa) return;
+    const currentValues = getValues();
+    let shouldUpdateFilter = false;
+    const updatedValues = { ...currentValues };
 
-      const incident = res.data.sucoykhoa;
-      const phantich = res.data.phantichsuco;
+    // 1. Kiểm tra trạng thái phân tích: nếu sự cố chưa phân tích mà bộ lọc đang chọn DA_PHAN_TICH
+    if (
+      !activeIncident.daPhanTich &&
+      currentValues.trangThai === "DA_PHAN_TICH"
+    ) {
+      updatedValues.trangThai = "TAT_CA";
+      shouldUpdateFilter = true;
+    }
 
-      const currentValues = getValues();
-      let shouldUpdateFilter = false;
-      const updatedValues = { ...currentValues };
+    // 2. Kiểm tra khoảng ngày bằng đối tượng Date chính xác
+    if (activeIncident.ngaysuco) {
+      const incidentDate = new Date(activeIncident.ngaysuco);
+      const filterStart = toDate(
+        currentValues.tuNgayDate,
+        currentValues.tuNgayTime || "00:00",
+      );
+      const filterEnd = toDate(
+        currentValues.denNgayDate,
+        currentValues.denNgayTime || "23:59",
+        true,
+      );
 
-      // 1. Kiểm tra trạng thái phân tích: nếu sự cố chưa phân tích mà bộ lọc đang chọn DA_PHAN_TICH
-      if (!phantich && currentValues.trangThai === "DA_PHAN_TICH") {
-        updatedValues.trangThai = "TAT_CA";
+      if (filterStart && incidentDate < filterStart) {
+        updatedValues.tuNgayDate = formatDate(incidentDate);
+        updatedValues.tuNgayTime = "00:00";
         shouldUpdateFilter = true;
       }
-
-      // 2. Kiểm tra khoảng ngày bằng đối tượng Date chính xác
-      if (incident.ngaysuco) {
-        const incidentDate = new Date(incident.ngaysuco);
-        const filterStart = toDate(
-          currentValues.tuNgayDate,
-          currentValues.tuNgayTime || "00:00",
-        );
-        const filterEnd = toDate(
-          currentValues.denNgayDate,
-          currentValues.denNgayTime || "23:59",
-          true,
-        );
-
-        if (filterStart && incidentDate < filterStart) {
-          updatedValues.tuNgayDate = formatDate(incidentDate);
-          updatedValues.tuNgayTime = "00:00";
-          shouldUpdateFilter = true;
-        }
-        if (filterEnd && incidentDate > filterEnd) {
-          updatedValues.denNgayDate = formatDate(incidentDate);
-          updatedValues.denNgayTime = "23:59";
-          shouldUpdateFilter = true;
-        }
-      }
-
-      // 3. Kiểm tra khoa/phòng
-      if (
-        currentValues.maphong &&
-        incident.maphong &&
-        parseInt(currentValues.maphong, 10) !== incident.maphong
-      ) {
-        updatedValues.maphong = "";
+      if (filterEnd && incidentDate > filterEnd) {
+        updatedValues.denNgayDate = formatDate(incidentDate);
+        updatedValues.denNgayTime = "23:59";
         shouldUpdateFilter = true;
       }
+    }
 
-      if (shouldUpdateFilter) {
-        reset(updatedValues);
-        fetchList(updatedValues);
-      } else if (!isAlreadyInList) {
-        fetchList(currentValues);
-      }
-    });
+    // 3. Kiểm tra khoa/phòng
+    if (
+      currentValues.maphong &&
+      activeIncident.maphong &&
+      parseInt(currentValues.maphong, 10) !== activeIncident.maphong
+    ) {
+      updatedValues.maphong = "";
+      shouldUpdateFilter = true;
+    }
 
-    return () => {
-      isMounted = false;
-    };
-  }, [activeMasuco, fetchList, getValues, reset]);
+    if (shouldUpdateFilter) {
+      reset(updatedValues);
+      fetchList(updatedValues);
+    } else if (!isAlreadyInList) {
+      fetchList(currentValues);
+    }
+  }, [activeMasuco, activeIncident, hasSearched, fetchList, getValues, reset]);
 
   const onSubmit = (values: SidebarFilterFormValues) => {
+    setAppliedHomeFilter(values);
+    try {
+      sessionStorage.setItem(HOME_FILTER_STORAGE_KEY, JSON.stringify(values));
+    } catch (e) {
+      console.error("Lỗi khi ghi home filter vào sessionStorage:", e);
+    }
     fetchList(values);
   };
 
   const handleRowClick = (masuco: number) => {
-    router.push(`${pathname}?masuco=${masuco}`);
+    const targetPath = pathname === "/home" ? "/dashboard" : pathname;
+    router.push(`${targetPath}?masuco=${masuco}`);
   };
 
   return (

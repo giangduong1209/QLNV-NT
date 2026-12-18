@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import type { UserRole } from "@/types";
 
 // ============================================================
-// Verify & Get Session (cached per request)
+// Verify & Get Session (cached per request, dùng cho Server Component)
 // ============================================================
 export const getSession = cache(async () => {
   const session = await verifySession();
@@ -19,7 +19,7 @@ export const getSession = cache(async () => {
 });
 
 // ============================================================
-// Get Current User from DB (cached per request)
+// Get Current User from DB (cached per request, không trả password)
 // ============================================================
 export const getCurrentUser = cache(async () => {
   const session = await getSession();
@@ -27,26 +27,48 @@ export const getCurrentUser = cache(async () => {
   try {
     const user = await prisma.users.findUnique({
       where: { id: session.userId },
+      select: {
+        id: true,
+        hovaten: true,
+        sdt: true,
+        email: true,
+        khoahoacphong: true,
+        username: true,
+        quyen: true,
+        active: true,
+      },
     });
 
     if (user && user.active) {
-      return user as typeof user & { role: UserRole };
+      return { ...user, role: user.quyen as UserRole };
     }
   } catch (error) {
-    console.log("Failed to fetch user from DB:", error);
+    console.error("Failed to fetch user from DB:", error);
   }
 
-  // Fallback nếu có session JWT nhưng DB chưa tìm thấy/lỗi connection
-  return {
-    id: session.userId,
-    hovaten: "User",
-    sdt: "",
-    email: "",
-    khoahoacphong: "",
-    username: "",
-    password: "",
-    quyen: session.role || "user",
-    role: session.role || ("user" as UserRole),
-    active: true,
-  };
+  return null;
 });
+
+// ============================================================
+// Verify Auth cho Server Actions & API Routes (không redirect)
+// ============================================================
+export async function requireVerifiedUser(): Promise<{
+  id: string;
+  role: UserRole;
+} | null> {
+  const session = await verifySession();
+  if (!session) return null;
+
+  try {
+    const user = await prisma.users.findUnique({
+      where: { id: session.userId },
+      select: { id: true, quyen: true, active: true },
+    });
+
+    if (!user || !user.active) return null;
+    return { id: user.id, role: user.quyen as UserRole };
+  } catch (error) {
+    console.error("[requireVerifiedUser] DB error:", error);
+    return null;
+  }
+}

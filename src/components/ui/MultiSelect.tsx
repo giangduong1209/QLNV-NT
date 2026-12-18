@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import { parseCommaSeparatedIds } from "@/utils";
 
 export interface MultiSelectOption {
   id: number;
@@ -28,12 +29,7 @@ export const MultiSelect = ({
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Parse chuỗi các ID được chọn (ngăn cách bởi dấu phẩy)
-  const selectedIds = value
-    ? value
-        .split(",")
-        .map((x) => x.trim())
-        .filter(Boolean)
-    : [];
+  const selectedIds = parseCommaSeparatedIds(value);
 
   const selectedCount = selectedIds.length;
   const maxCount = totalMax ?? options.length;

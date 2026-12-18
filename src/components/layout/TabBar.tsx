@@ -14,6 +14,12 @@ function TabBarContent() {
   return (
     <div className="ql-tab-bar">
       <Link
+        href="/home"
+        className={`ql-tab ${pathname === "/home" ? "active" : ""}`}
+      >
+        Trang chủ
+      </Link>
+      <Link
         href={`/dashboard${querySuffix}`}
         className={`ql-tab ${pathname === "/dashboard" ? "active" : ""}`}
       >

@@ -2,8 +2,9 @@
 
 import { useState, useEffect, useCallback, useRef, Suspense } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEditMode } from "@/store/use-edit-mode-store";
-import { useToast } from "@/components/ui/ToastProvider";
+import { useShallow } from "zustand/react/shallow";
+import { useEditModeStore } from "@/store/use-edit-mode-store";
+import { toast } from "@/store/use-toast-store";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { deleteIncident } from "@/actions/incidents";
 import { checkIsAdmin, todayStr } from "@/utils";
@@ -17,19 +18,21 @@ function StatusBarContent({ userRole }: StatusBarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const toast = useToast();
   const {
     isEditing,
     setIsEditing,
-    disableEditButton,
-    disableApproveButton,
-    daPhanTich,
-    daDuyet,
-    isSubmitting,
-    submitAction,
-    triggerSubmit,
+    submittingAction,
+    activeIncident,
     currentFilter,
-  } = useEditMode();
+  } = useEditModeStore(
+    useShallow((state) => ({
+      isEditing: state.isEditing,
+      setIsEditing: state.setIsEditing,
+      submittingAction: state.submittingAction,
+      activeIncident: state.activeIncident,
+      currentFilter: state.currentFilter,
+    })),
+  );
 
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -39,6 +42,9 @@ function StatusBarContent({ userRole }: StatusBarProps) {
 
   const masucoParam = searchParams.get("masuco");
   const activeMasuco = masucoParam ? parseInt(masucoParam, 10) : null;
+  const isHomePage = pathname === "/home";
+  const isIncidentsPage = pathname === "/incidents";
+  const hasSelectedIncident = Boolean(activeMasuco);
 
   // Đóng menu khi click ra ngoài
   useEffect(() => {
@@ -125,19 +131,6 @@ function StatusBarContent({ userRole }: StatusBarProps) {
     }
   };
 
-  // Trigger form submit via React context
-  const handleSave = () => {
-    triggerSubmit("save");
-  };
-
-  const handleApprove = () => {
-    if (disableApproveButton) {
-      toast.error("Sự cố này đã được duyệt.");
-      return;
-    }
-    triggerSubmit("approve");
-  };
-
   const handleEdit = () => {
     if (!activeMasuco) {
       toast.error("Vui lòng chọn sự cố để phân tích hoặc duyệt");
@@ -165,8 +158,8 @@ function StatusBarContent({ userRole }: StatusBarProps) {
       return;
     }
 
-    if (pathname === "/dashboard") {
-      router.push("/dashboard");
+    if (pathname === "/dashboard" || pathname === "/home") {
+      return;
     }
   }, [isEditing, setIsEditing, activeMasuco, router, pathname]);
 
@@ -189,27 +182,45 @@ function StatusBarContent({ userRole }: StatusBarProps) {
   };
 
   const isAdmin = checkIsAdmin(userRole);
+  const currentIncident =
+    activeIncident?.masuco === activeMasuco ? activeIncident : null;
+  const daPhanTich = currentIncident?.daPhanTich ?? false;
+  const daDuyet = currentIncident?.daDuyet ?? false;
+  const isSubmitting = submittingAction !== null;
+  const isSavingNow = submittingAction === "save";
+  const isApprovingNow = submittingAction === "approve";
+  const activeFormId = isIncidentsPage
+    ? "incident-analysis-form"
+    : "incident-report-form";
 
-  // Tính toán điều kiện xóa và tooltip
-  let canDelete = false;
-  let deleteTooltip = "";
-
-  if (!activeMasuco) {
-    canDelete = false;
-    deleteTooltip = "Chọn sự cố để xóa";
-  } else if (isEditing) {
-    canDelete = false;
-    deleteTooltip = "Hoàn tất hoặc hủy chỉnh sửa trước khi xóa";
-  } else if (daDuyet) {
-    canDelete = false;
-    deleteTooltip = "Sự cố đã được duyệt và không được phép xóa";
-  } else if (daPhanTich && !isAdmin) {
-    canDelete = false;
-    deleteTooltip = "Sự cố đã được phân tích, không được phép xóa";
-  } else {
-    canDelete = true;
-    deleteTooltip = "Xóa sự cố đang chọn";
-  }
+  const canApprove =
+    !isHomePage &&
+    hasSelectedIncident &&
+    !daDuyet &&
+    !isSubmitting &&
+    !isDeleting;
+  const canEdit =
+    !isHomePage &&
+    hasSelectedIncident &&
+    !isEditing &&
+    !isSubmitting &&
+    !isDeleting &&
+    (!isIncidentsPage || (isAdmin && daPhanTich));
+  const canDelete =
+    !isHomePage &&
+    hasSelectedIncident &&
+    !isEditing &&
+    !daDuyet &&
+    (!daPhanTich || isAdmin) &&
+    (!isIncidentsPage || isAdmin) &&
+    !isSubmitting &&
+    !isDeleting;
+  const canSave =
+    !isHomePage &&
+    !isSubmitting &&
+    (isIncidentsPage
+      ? hasSelectedIncident && isAdmin && (isEditing || !daPhanTich)
+      : !hasSelectedIncident || isEditing);
 
   const handleOpenDeleteModal = () => {
     if (canDelete && activeMasuco) {
@@ -234,16 +245,12 @@ function StatusBarContent({ userRole }: StatusBarProps) {
     }
   };
 
-  const canSave = (isEditing || disableEditButton) && !isSubmitting;
-  const isSavingNow = isSubmitting && submitAction === "save";
-  const isApprovingNow = isSubmitting && submitAction === "approve";
-
   return (
     <>
       <div className="ql-status-bar">
         <div className="ql-status-actions">
           {/* Thêm mới (nếu ở dashboard) / Duyệt (nếu ở incidents & là admin) */}
-          {pathname !== "/incidents" ? (
+          {!isIncidentsPage ? (
             <button
               className="ql-btn-action"
               onClick={handleNew}
@@ -254,14 +261,11 @@ function StatusBarContent({ userRole }: StatusBarProps) {
           ) : (
             isAdmin && (
               <button
+                type="submit"
+                form="incident-analysis-form"
+                value="approve"
                 className="ql-btn-action"
-                onClick={handleApprove}
-                disabled={disableApproveButton || isSubmitting || isDeleting}
-                title={
-                  disableApproveButton
-                    ? "Sự cố này đã được duyệt"
-                    : "Duyệt thông tin sự cố"
-                }
+                disabled={!canApprove}
               >
                 {isApprovingNow ? (
                   <svg
@@ -288,21 +292,17 @@ function StatusBarContent({ userRole }: StatusBarProps) {
           <button
             className="ql-btn-action"
             onClick={handleEdit}
-            disabled={
-              !activeMasuco ||
-              isEditing ||
-              disableEditButton ||
-              isSubmitting ||
-              isDeleting
-            }
+            disabled={!canEdit}
           >
             <span className="ql-btn-icon-yellow">&#9999;</span> Sửa
           </button>
 
-          {/* Lưu — chỉ active khi đang ở chế độ sửa, sự cố chưa phân tích, hoặc trang khai báo mới */}
+          {/* Lưu — submit trực tiếp tới Form đang hiển thị thông qua thuộc tính form */}
           <button
+            type="submit"
+            form={activeFormId}
+            value="save"
             className="ql-btn-action"
-            onClick={handleSave}
             disabled={!canSave}
           >
             {isSavingNow ? (
@@ -316,7 +316,7 @@ function StatusBarContent({ userRole }: StatusBarProps) {
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   strokeWidth="2"
-                  d="M12 4v1m0 14v1m8-8h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707"
+                  d="M12 4v1m0 14v1m8-8h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l.707.707"
                 />
               </svg>
             ) : (
@@ -329,8 +329,7 @@ function StatusBarContent({ userRole }: StatusBarProps) {
           <button
             className="ql-btn-action"
             onClick={handleOpenDeleteModal}
-            disabled={!canDelete || isSubmitting || isDeleting}
-            title={deleteTooltip}
+            disabled={!canDelete}
           >
             {isDeleting ? (
               <svg
@@ -343,7 +342,7 @@ function StatusBarContent({ userRole }: StatusBarProps) {
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   strokeWidth="2"
-                  d="M12 4v1m0 14v1m8-8h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707"
+                  d="M12 4v1m0 14v1m8-8h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l.707.707"
                 />
               </svg>
             ) : (
@@ -358,7 +357,6 @@ function StatusBarContent({ userRole }: StatusBarProps) {
               className="ql-btn-action"
               onClick={() => setShowExportMenu((prev) => !prev)}
               disabled={isExporting || isSubmitting || isDeleting}
-              title="Xuất báo cáo sự cố y khoa theo Thông tư 43"
             >
               {isExporting ? (
                 <svg
