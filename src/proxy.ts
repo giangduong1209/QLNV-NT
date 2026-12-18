@@ -6,7 +6,7 @@ const secretKey = process.env.SESSION_SECRET;
 const encodedKey = new TextEncoder().encode(secretKey);
 
 // Routes that require authentication
-const protectedRoutes = ["/dashboard", "/incidents"];
+const protectedRoutes = ["/home", "/dashboard", "/incidents"];
 // Routes accessible only when NOT authenticated
 const publicOnlyRoutes = ["/login"];
 

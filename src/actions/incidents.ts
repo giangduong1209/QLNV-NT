@@ -4,7 +4,12 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireVerifiedUser } from "@/lib/dal";
 import { buildIncidentQueryFilter } from "@/lib/incident-filter";
-import { checkIsAdmin, generateRandomIncidentCodeParts } from "@/utils";
+import { getLookupData } from "./lookup";
+import {
+  checkIsAdmin,
+  generateRandomIncidentCodeParts,
+  toDate,
+} from "@/utils";
 import { IncidentSavePayloadSchema, AnalysisSavePayloadSchema } from "@/types";
 import type {
   FilterParams,
@@ -13,6 +18,13 @@ import type {
   IncidentSavePayload,
   AnalysisSavePayload,
   ActionResult,
+  CauseGroupKey,
+  CauseGroupStat,
+  IncidentDashboardStats,
+  IncidentGroupKey,
+  IncidentGroupStat,
+  LocationStat,
+  MonthlyIncidentStat,
 } from "@/types";
 
 const UNAUTHORIZED_ERROR = "Phiên đăng nhập không hợp lệ hoặc đã hết hạn.";
@@ -203,6 +215,7 @@ export async function saveIncident(
         where: { masuco },
         data: validData,
       });
+      revalidatePath("/home");
       revalidatePath("/dashboard");
       revalidatePath("/incidents");
       return { success: true, data: { masuco } };
@@ -226,6 +239,7 @@ export async function saveIncident(
             ...validData,
           },
         });
+        revalidatePath("/home");
         revalidatePath("/dashboard");
         revalidatePath("/incidents");
         return { success: true, data: { masuco: candidate.masuco } };
@@ -298,6 +312,7 @@ export async function deleteIncident(
       await tx.dangky_sucoykhoa.delete({ where: { masuco } });
     });
 
+    revalidatePath("/home");
     revalidatePath("/dashboard");
     revalidatePath("/incidents");
     return { success: true, data: { masuco } };
@@ -359,6 +374,7 @@ export async function saveAnalysisIncident(
       update: dataToSave,
     });
 
+    revalidatePath("/home");
     revalidatePath("/dashboard");
     revalidatePath("/incidents");
     return { success: true, data: { masuco } };
@@ -367,6 +383,307 @@ export async function saveAnalysisIncident(
     return {
       success: false,
       error: "Không thể lưu kết quả phân tích. Vui lòng thử lại.",
+    };
+  }
+}
+
+const INCIDENT_GROUP_DEFS: ReadonlyArray<{
+  key: IncidentGroupKey;
+  label: string;
+  description: string;
+}> = [
+  {
+    key: "near_miss",
+    label: "Sự cố suýt xảy ra",
+    description: "Phân nhóm A (NC0 - Near miss)",
+  },
+  {
+    key: "occurred_a",
+    label: "Sự cố đã xảy ra (phân nhóm A)",
+    description: "Phân nhóm B (chưa tác động trực tiếp đến NB)",
+  },
+  {
+    key: "occurred_b",
+    label: "Sự cố đã xảy ra (phân nhóm B)",
+    description: "Phân nhóm C–I (tác động / gây nguy hại)",
+  },
+];
+
+const CAUSE_GROUP_DEFS: ReadonlyArray<{ key: CauseGroupKey; label: string }> = [
+  { key: "nnnnhanvien", label: "Nhân viên" },
+  { key: "nnnnguoibenh", label: "Người bệnh" },
+  { key: "nnnmoitruong", label: "Môi trường làm việc" },
+  { key: "nnntochuc", label: "Tổ chức/dịch vụ" },
+  { key: "nnnbenngoai", label: "Yếu tố bên ngoài" },
+  { key: "nnnkhac", label: "Khác" },
+];
+
+function createEmptyMonthlySeries(): MonthlyIncidentStat[] {
+  return Array.from({ length: 12 }, (_, index) => ({
+    month: index + 1,
+    label: `T${index + 1}`,
+    count: 0,
+  }));
+}
+
+function hasTextValue(val: string | null | undefined): boolean {
+  return typeof val === "string" && val.trim() !== "";
+}
+
+function hasInjurySelection(val: string | null | undefined): boolean {
+  if (typeof val !== "string") return false;
+  const trimmed = val.trim();
+  return trimmed !== "" && trimmed !== "0";
+}
+
+function classifyIncidentGroup(
+  row: {
+    tt_NC0: boolean | null;
+    tt_NC1: string | null;
+    tt_NC2: string | null;
+    tt_NC3: string | null;
+  },
+  tonThuongCodeMap: Map<string, string>,
+): IncidentGroupKey | null {
+  // Ưu tiên mức độ nặng nhất: tt_NC3 > tt_NC2 > tt_NC1 > tt_NC0
+  if (hasInjurySelection(row.tt_NC3) || hasInjurySelection(row.tt_NC2)) {
+    return "occurred_b";
+  }
+
+  if (hasInjurySelection(row.tt_NC1)) {
+    const raw = row.tt_NC1!.trim();
+    const mappedCode = tonThuongCodeMap.get(raw) ?? raw.toUpperCase();
+    if (mappedCode === "B" || (!tonThuongCodeMap.has(raw) && raw === "1")) {
+      return "occurred_a";
+    }
+    if (mappedCode === "A") {
+      return "near_miss";
+    }
+    return "occurred_b";
+  }
+
+  if (row.tt_NC0 === true) {
+    return "near_miss";
+  }
+
+  return null;
+}
+
+// ============================================================
+// Thống kê biểu đồ Trang chủ theo bộ lọc (mặc định toàn bộ DB)
+// ============================================================
+export async function getIncidentStats(
+  params?: FilterParams,
+): Promise<ActionResult<IncidentDashboardStats>> {
+  try {
+    const auth = await requireVerifiedUser();
+    if (!auth) {
+      return { success: false, error: UNAUTHORIZED_ERROR };
+    }
+
+    const { where, analyzedSet } = await buildIncidentQueryFilter(params);
+
+    const [incidents, phanTichRows, lookupData] = await Promise.all([
+      prisma.dangky_sucoykhoa.findMany({
+        where,
+        select: {
+          masuco: true,
+          ngaysuco: true,
+          maphong: true,
+          maphongnoi: true,
+        },
+      }),
+      prisma.dangky_phantichsuco.findMany({
+        select: {
+          masuco: true,
+          nnnnhanvien: true,
+          nnnnguoibenh: true,
+          nnnmoitruong: true,
+          nnntochuc: true,
+          nnnbenngoai: true,
+          nnnkhac: true,
+          tt_NC0: true,
+          tt_NC1: true,
+          tt_NC2: true,
+          tt_NC3: true,
+        },
+      }),
+      getLookupData(),
+    ]);
+
+    const totalIncidents = incidents.length;
+    const matchedMasucoSet = new Set(incidents.map((item) => item.masuco));
+    const analyzedIncidents = incidents.reduce(
+      (sum, item) => sum + (analyzedSet.has(item.masuco) ? 1 : 0),
+      0,
+    );
+
+    // 1. Thống kê theo tháng trong năm của bộ lọc (mặc định năm hiện tại)
+    const filterRefDate =
+      toDate(params?.tuNgay) ?? toDate(params?.denNgay) ?? new Date();
+    const fallbackYear = filterRefDate.getFullYear();
+
+    const monthlyByYear: Record<number, MonthlyIncidentStat[]> = {};
+    incidents.forEach((item) => {
+      if (!item.ngaysuco) return;
+      const dt = new Date(item.ngaysuco);
+      if (isNaN(dt.getTime())) return;
+      const year = dt.getFullYear();
+      const monthIndex = dt.getMonth();
+      if (!monthlyByYear[year]) {
+        monthlyByYear[year] = createEmptyMonthlySeries();
+      }
+      monthlyByYear[year][monthIndex].count += 1;
+    });
+
+    const availableYears = Object.keys(monthlyByYear)
+      .map(Number)
+      .sort((a, b) => b - a);
+
+    const hasExplicitFilterYear = Boolean(params?.tuNgay || params?.denNgay);
+    let selectedYear = fallbackYear;
+    if (!hasExplicitFilterYear && availableYears.length > 0) {
+      selectedYear = availableYears.includes(fallbackYear)
+        ? fallbackYear
+        : availableYears[0];
+    }
+
+    if (!monthlyByYear[selectedYear]) {
+      monthlyByYear[selectedYear] = createEmptyMonthlySeries();
+      availableYears.push(selectedYear);
+      availableYears.sort((a, b) => b - a);
+    }
+
+    // 2. Thống kê Biểu đồ 1 (3 phân nhóm mức độ tổn thương) & Biểu đồ 3 (6 nhóm nguyên nhân)
+    const tonThuongCodeMap = new Map<string, string>();
+    lookupData.tonThuongNguoiBenh?.forEach((item) => {
+      const code = item.macapdotonthuong?.trim().toUpperCase();
+      if (code) {
+        tonThuongCodeMap.set(String(item.maphanloai), code);
+        tonThuongCodeMap.set(code, code);
+      }
+    });
+
+    const groupCounts: Record<IncidentGroupKey, number> = {
+      near_miss: 0,
+      occurred_a: 0,
+      occurred_b: 0,
+    };
+    let classifiedIncidents = 0;
+
+    const causeCounts: Record<CauseGroupKey, number> = {
+      nnnnhanvien: 0,
+      nnnnguoibenh: 0,
+      nnnmoitruong: 0,
+      nnntochuc: 0,
+      nnnbenngoai: 0,
+      nnnkhac: 0,
+    };
+
+    phanTichRows.forEach((row) => {
+      if (!matchedMasucoSet.has(row.masuco)) return;
+
+      const groupKey = classifyIncidentGroup(row, tonThuongCodeMap);
+      if (groupKey) {
+        groupCounts[groupKey] += 1;
+        classifiedIncidents += 1;
+      }
+
+      CAUSE_GROUP_DEFS.forEach(({ key }) => {
+        if (hasTextValue(row[key])) {
+          causeCounts[key] += 1;
+        }
+      });
+    });
+
+    const groupStats: IncidentGroupStat[] = INCIDENT_GROUP_DEFS.map(
+      ({ key, label, description }) => {
+        const count = groupCounts[key];
+        const percentage =
+          classifiedIncidents > 0
+            ? Number(((count / classifiedIncidents) * 100).toFixed(1))
+            : 0;
+        return {
+          key,
+          label,
+          description,
+          count,
+          percentage,
+        };
+      },
+    );
+
+    const causeStats: CauseGroupStat[] = CAUSE_GROUP_DEFS.map(
+      ({ key, label }) => {
+        const count = causeCounts[key];
+        const percentage =
+          analyzedIncidents > 0
+            ? Number(((count / analyzedIncidents) * 100).toFixed(1))
+            : 0;
+        return {
+          key,
+          label,
+          count,
+          percentage,
+        };
+      },
+    );
+
+    // 3. Thống kê phân loại theo địa điểm xảy ra sự cố (giữ toàn bộ địa điểm)
+    const phongMap = new Map(
+      lookupData.phong.map((p) => [p.maphong, p.tenphong]),
+    );
+    const phongNoiMap = new Map(
+      lookupData.phongNoi.map((pn) => [pn.maphongnoi, pn.tenphongnoi]),
+    );
+
+    const locationCounts = new Map<string, number>();
+    incidents.forEach((item) => {
+      const rawLabel =
+        (item.maphongnoi != null
+          ? (phongNoiMap.get(item.maphongnoi) ??
+            phongMap.get(item.maphongnoi))
+          : undefined) ??
+        (item.maphong != null ? phongMap.get(item.maphong) : undefined);
+
+      const label = rawLabel?.trim() || "Chưa xác định";
+      locationCounts.set(label, (locationCounts.get(label) ?? 0) + 1);
+    });
+
+    const locationStats: LocationStat[] = Array.from(locationCounts.entries())
+      .map(([label, count]) => ({
+        locationKey: label,
+        label,
+        count,
+        percentage:
+          totalIncidents > 0
+            ? Number(((count / totalIncidents) * 100).toFixed(1))
+            : 0,
+      }))
+      .sort(
+        (a, b) =>
+          b.count - a.count || a.label.localeCompare(b.label, "vi-VN"),
+      );
+
+    return {
+      success: true,
+      data: {
+        totalIncidents,
+        analyzedIncidents,
+        classifiedIncidents,
+        selectedYear,
+        availableYears,
+        groupStats,
+        monthlyByYear,
+        causeStats,
+        locationStats,
+      },
+    };
+  } catch (error) {
+    console.error("[getIncidentStats] Exception:", error);
+    return {
+      success: false,
+      error: "Không thể tải dữ liệu thống kê biểu đồ.",
     };
   }
 }

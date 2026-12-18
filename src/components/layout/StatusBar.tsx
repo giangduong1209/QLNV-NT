@@ -42,6 +42,7 @@ function StatusBarContent({ userRole }: StatusBarProps) {
 
   const masucoParam = searchParams.get("masuco");
   const activeMasuco = masucoParam ? parseInt(masucoParam, 10) : null;
+  const isHomePage = pathname === "/home";
   const isIncidentsPage = pathname === "/incidents";
   const hasSelectedIncident = Boolean(activeMasuco);
 
@@ -157,8 +158,8 @@ function StatusBarContent({ userRole }: StatusBarProps) {
       return;
     }
 
-    if (pathname === "/dashboard") {
-      router.push("/dashboard");
+    if (pathname === "/dashboard" || pathname === "/home") {
+      return;
     }
   }, [isEditing, setIsEditing, activeMasuco, router, pathname]);
 
@@ -193,14 +194,20 @@ function StatusBarContent({ userRole }: StatusBarProps) {
     : "incident-report-form";
 
   const canApprove =
-    hasSelectedIncident && !daDuyet && !isSubmitting && !isDeleting;
+    !isHomePage &&
+    hasSelectedIncident &&
+    !daDuyet &&
+    !isSubmitting &&
+    !isDeleting;
   const canEdit =
+    !isHomePage &&
     hasSelectedIncident &&
     !isEditing &&
     !isSubmitting &&
     !isDeleting &&
     (!isIncidentsPage || (isAdmin && daPhanTich));
   const canDelete =
+    !isHomePage &&
     hasSelectedIncident &&
     !isEditing &&
     !daDuyet &&
@@ -209,6 +216,7 @@ function StatusBarContent({ userRole }: StatusBarProps) {
     !isSubmitting &&
     !isDeleting;
   const canSave =
+    !isHomePage &&
     !isSubmitting &&
     (isIncidentsPage
       ? hasSelectedIncident && isAdmin && (isEditing || !daPhanTich)

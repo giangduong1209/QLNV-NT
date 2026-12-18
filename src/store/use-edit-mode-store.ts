@@ -18,10 +18,12 @@ export interface EditModeState {
   submittingAction: FormSubmitAction | null;
   activeIncident: ActiveIncidentMeta | null;
   currentFilter: SidebarFilterFormValues | null;
+  appliedHomeFilter: SidebarFilterFormValues | null;
   setIsEditing: (isEditing: boolean) => void;
   setSubmittingAction: (action: FormSubmitAction | null) => void;
   setActiveIncident: (incident: ActiveIncidentMeta | null) => void;
   setCurrentFilter: (filter: SidebarFilterFormValues | null) => void;
+  setAppliedHomeFilter: (filter: SidebarFilterFormValues | null) => void;
   resetState: () => void;
 }
 
@@ -30,11 +32,13 @@ export const useEditModeStore = create<EditModeState>((set) => ({
   submittingAction: null,
   activeIncident: null,
   currentFilter: null,
+  appliedHomeFilter: null,
 
   setIsEditing: (isEditing) => set({ isEditing }),
   setSubmittingAction: (submittingAction) => set({ submittingAction }),
   setActiveIncident: (activeIncident) => set({ activeIncident }),
   setCurrentFilter: (currentFilter) => set({ currentFilter }),
+  setAppliedHomeFilter: (appliedHomeFilter) => set({ appliedHomeFilter }),
 
   resetState: () =>
     set({
@@ -42,5 +46,6 @@ export const useEditModeStore = create<EditModeState>((set) => ({
       submittingAction: null,
       activeIncident: null,
       currentFilter: null,
+      appliedHomeFilter: null,
     }),
 }));

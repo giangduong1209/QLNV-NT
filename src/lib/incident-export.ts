@@ -76,26 +76,26 @@ const notificationColumns: ExportColumn<IncidentNotificationExportRow>[] = [
   { key: "masuco", header: "Mã sự cố", width: 14, align: "center" },
   {
     key: "khoaPhongBaoCao",
-    header: "1. Khoa/phòng báo cáo sự cố?",
+    header: "1. Khoa/phòng báo cáo sự cố",
     width: 24,
     align: "left",
   },
   { key: "loaiBaoCao", header: "2. Loại báo cáo?", width: 14, align: "center" },
   {
     key: "phanLoaiSuCo",
-    header: "3. Phân loại sự cố?",
+    header: "3. Phân loại sự cố",
     width: 20,
     align: "left",
   },
   {
     key: "ngayGioXayRa",
-    header: "4. Ngày, giờ xảy ra (phát hiện) sự cố?",
+    header: "4. Ngày, giờ xảy ra (phát hiện) sự cố",
     width: 18,
     align: "center",
   },
   {
     key: "doiTuong",
-    header: "5. Đối tượng xảy ra sự cố?",
+    header: "5. Đối tượng xảy ra sự cố",
     width: 18,
     align: "left",
   },
@@ -287,7 +287,12 @@ const analysisColumns: ExportColumn<IncidentAnalysisExportRow>[] = [
     width: 24,
     align: "left",
   },
-  { key: "trangThaiPt", header: "19.Trạng thái pt", width: 16, align: "center" },
+  {
+    key: "trangThaiPt",
+    header: "19.Trạng thái pt",
+    width: 16,
+    align: "center",
+  },
 ];
 
 const thinBorder: Partial<ExcelJS.Borders> = {

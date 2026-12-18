@@ -265,3 +265,53 @@ export type ConfirmForm = {
   tttochuc: string;
   duyet: boolean;
 };
+
+export type IncidentGroupKey = "near_miss" | "occurred_a" | "occurred_b";
+
+export interface IncidentGroupStat {
+  key: IncidentGroupKey;
+  label: string;
+  description: string;
+  count: number;
+  percentage: number;
+}
+
+export type CauseGroupKey =
+  | "nnnnhanvien"
+  | "nnnnguoibenh"
+  | "nnnmoitruong"
+  | "nnntochuc"
+  | "nnnbenngoai"
+  | "nnnkhac";
+
+export interface MonthlyIncidentStat {
+  month: number;
+  label: string;
+  count: number;
+}
+
+export interface CauseGroupStat {
+  key: CauseGroupKey;
+  label: string;
+  count: number;
+  percentage: number;
+}
+
+export interface LocationStat {
+  locationKey: string;
+  label: string;
+  count: number;
+  percentage: number;
+}
+
+export interface IncidentDashboardStats {
+  totalIncidents: number;
+  analyzedIncidents: number;
+  classifiedIncidents: number;
+  selectedYear: number;
+  availableYears: number[];
+  groupStats: IncidentGroupStat[];
+  monthlyByYear: Record<number, MonthlyIncidentStat[]>;
+  causeStats: CauseGroupStat[];
+  locationStats: LocationStat[];
+}

@@ -28,7 +28,7 @@ import {
   toDate,
   buildDepartmentSelectOptions,
 } from "@/utils";
-import { FILTER_STORAGE_KEY } from "@/constants/app";
+import { FILTER_STORAGE_KEY, HOME_FILTER_STORAGE_KEY } from "@/constants/app";
 import { useEditModeStore } from "@/store/use-edit-mode-store";
 
 function SidebarContent() {
@@ -37,6 +37,9 @@ function SidebarContent() {
   const pathname = usePathname();
 
   const setCurrentFilter = useEditModeStore((state) => state.setCurrentFilter);
+  const setAppliedHomeFilter = useEditModeStore(
+    (state) => state.setAppliedHomeFilter,
+  );
   const activeIncident = useEditModeStore((state) => state.activeIncident);
 
   const masucoParam = searchParams.get("masuco");
@@ -143,6 +146,29 @@ function SidebarContent() {
     }
     reset(initialValues);
 
+    // Khôi phục bộ lọc Trang chủ nếu người dùng đã nhấn Nạp trong phiên hiện tại
+    try {
+      const savedHome = sessionStorage.getItem(HOME_FILTER_STORAGE_KEY);
+      if (savedHome) {
+        const parsedHome = JSON.parse(savedHome);
+        if (parsedHome && typeof parsedHome === "object") {
+          const restoredHome: SidebarFilterFormValues = {
+            ...initialValues,
+            ...parsedHome,
+            tuNgayDate: parsedHome.tuNgayDate
+              ? formatDate(parsedHome.tuNgayDate)
+              : "",
+            denNgayDate: parsedHome.denNgayDate
+              ? formatDate(parsedHome.denNgayDate)
+              : "",
+          };
+          setAppliedHomeFilter(restoredHome);
+        }
+      }
+    } catch (e) {
+      console.error("Lỗi khi đọc home filter từ sessionStorage:", e);
+    }
+
     getLookupData()
       .then((data) => {
         if (isMounted) {
@@ -158,7 +184,7 @@ function SidebarContent() {
     return () => {
       isMounted = false;
     };
-  }, [fetchList, getValues, reset]);
+  }, [fetchList, getValues, reset, setAppliedHomeFilter]);
 
   // Đồng bộ bộ lọc theo dữ liệu sự cố đã được Server Page tải sẵn (không gọi trùng getSuCoDetail)
   useEffect(() => {
@@ -244,11 +270,18 @@ function SidebarContent() {
   }, [activeMasuco, activeIncident, hasSearched, fetchList, getValues, reset]);
 
   const onSubmit = (values: SidebarFilterFormValues) => {
+    setAppliedHomeFilter(values);
+    try {
+      sessionStorage.setItem(HOME_FILTER_STORAGE_KEY, JSON.stringify(values));
+    } catch (e) {
+      console.error("Lỗi khi ghi home filter vào sessionStorage:", e);
+    }
     fetchList(values);
   };
 
   const handleRowClick = (masuco: number) => {
-    router.push(`${pathname}?masuco=${masuco}`);
+    const targetPath = pathname === "/home" ? "/dashboard" : pathname;
+    router.push(`${targetPath}?masuco=${masuco}`);
   };
 
   return (
